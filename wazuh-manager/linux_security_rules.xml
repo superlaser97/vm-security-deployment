@@ -1,0 +1,50 @@
+<group name="linux_security,malware,">
+  <rule id="100500" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="event_type">^clamav_detection$</field>
+    <description>Linux Security: ClamAV detected malware: $(file) ($(signature)).</description>
+    <group>malware,clamav,</group>
+  </rule>
+  <rule id="100501" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="event_type">^yara_detection$</field>
+    <description>Linux Security: YARA rule $(rule) matched file $(file).</description>
+    <group>malware,yara,</group>
+  </rule>
+  <rule id="100502" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="event_type">^security_scan_error$</field>
+    <description>Linux Security: $(scanner) scan/integration error: $(error).</description>
+    <group>linux_security,scan_error,</group>
+  </rule>
+  <rule id="100599" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="event_type">^security_integration_test$</field>
+    <description>Linux Security: Endpoint-to-Wazuh log collection test event.</description>
+    <group>linux_security,integration_test,</group>
+  </rule>
+  <rule id="100510" level="8">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_identity$</field>
+    <description>Linux Security: Identity database or account configuration changed.</description>
+    <group>audit,linux_security,identity,</group>
+  </rule>
+  <rule id="100511" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_privilege$</field>
+    <description>Linux Security: Sudo privilege configuration changed.</description>
+    <group>audit,linux_security,privilege,</group>
+  </rule>
+  <rule id="100512" level="8">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_ssh$</field>
+    <description>Linux Security: SSH server configuration changed.</description>
+    <group>audit,linux_security,ssh,</group>
+  </rule>
+  <rule id="100513" level="7">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_cron$</field>
+    <description>Linux Security: System cron configuration changed.</description>
+    <group>audit,linux_security,persistence,</group>
+  </rule>
+</group>

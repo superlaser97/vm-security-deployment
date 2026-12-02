@@ -1,0 +1,14 @@
+logs/*
+!logs/.gitkeep
+scans/*
+!scans/.gitkeep
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.log
+*.jsonl
