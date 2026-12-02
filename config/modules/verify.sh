@@ -22,7 +22,7 @@ verify_deployment() {
     [[ -f /etc/cron.d/linux-security-daily-scan ]] && echo "PASS daily scan cron installed" || echo "FAIL daily scan cron missing"
     if [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" == "true" ]]; then
       [[ -s /etc/audit/rules.d/60-linux-security-enhanced.rules ]] && echo "PASS enhanced Auditd rule file installed" || echo "FAIL enhanced Auditd rule file missing"
-      auditctl -l 2>/dev/null | grep -q 'linux_security_ssh_keys' && echo "PASS enhanced SSH-key audit watch loaded" || echo "FAIL enhanced SSH-key audit watch not loaded"
+      auditctl -l 2>/dev/null | grep -q 'linux_security_persistence_bash' && echo "PASS enhanced persistence audit watch loaded" || echo "FAIL enhanced persistence audit watch not loaded"
     else
       echo "INFO enhanced Auditd profile disabled"
     fi

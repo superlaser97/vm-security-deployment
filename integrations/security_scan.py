@@ -120,8 +120,12 @@ def parse_yara_metadata(raw: str) -> dict[str, str]:
     values: dict[str, str] = {}
     pattern = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)="((?:\\.|[^"\\])*)"')
     for match in pattern.finditer(raw):
-        value = match.group(2).replace(r'\"', '"').replace(r"\\", "\")
-        values[match.group(1).lower()] = value
+        escaped_value = match.group(2)
+        try:
+            value = json.loads('"' + escaped_value + '"')
+        except json.JSONDecodeError:
+            value = escaped_value
+        values[match.group(1).lower()] = str(value)
     return values
 
 

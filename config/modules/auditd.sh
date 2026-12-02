@@ -40,10 +40,14 @@ RULES
       add_watch "$executable" "x" "$key"
     }
 
-    # Shell and loader persistence locations.
-    for target in /etc/profile /etc/profile.d /etc/bash.bashrc /etc/shells \
-                  /etc/ld.so.preload /etc/ld.so.conf /etc/ld.so.conf.d; do
+    # Shell startup persistence locations.
+    for target in /etc/profile /etc/profile.d /etc/bash.bashrc /etc/shells; do
       add_watch "$target" "wa" "linux_security_persistence_bash"
+    done
+
+    # Dynamic-loader persistence locations use a separate high-severity key.
+    for target in /etc/ld.so.preload /etc/ld.so.conf /etc/ld.so.conf.d; do
+      add_watch "$target" "wa" "linux_security_dynamic_loader"
     done
 
     # SSH authorised-key changes in existing user home directories.

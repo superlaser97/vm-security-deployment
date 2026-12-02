@@ -8,7 +8,7 @@
   <rule id="110100" level="10">
     <if_sid>80700</if_sid>
     <field name="audit.key">^linux_security_persistence_bash$</field>
-    <description>Linux Security: Shell startup or dynamic-loader persistence file changed.</description>
+    <description>Linux Security: Shell startup persistence file changed.</description>
     <mitre><id>T1546.004</id></mitre>
     <group>audit,linux_security,persistence,</group>
   </rule>
@@ -28,8 +28,7 @@
   </rule>
   <rule id="110103" level="12">
     <if_sid>80700</if_sid>
-    <field name="audit.key">^linux_security_persistence_bash$</field>
-    <match>/etc/ld.so.preload|/etc/ld.so.conf</match>
+    <field name="audit.key">^linux_security_dynamic_loader$</field>
     <description>Linux Security: Dynamic-loader configuration changed; investigate possible library hijacking.</description>
     <mitre><id>T1574.006</id></mitre>
     <group>audit,linux_security,persistence,</group>
