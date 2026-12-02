@@ -21,14 +21,18 @@ RULES
   if [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" == "true" ]]; then
     log "Enabling optional enhanced Auditd detection profile"
     : > "$enhanced_file"
+    declare -A seen_watches=()
 
     add_watch() {
-      local target="$1" permissions="$2" key="$3"
+      local target="$1" permissions="$2" key="$3" identity
       [[ -e "$target" ]] || return 0
       [[ "$target" != *[[:space:]]* ]] || {
         log "WARNING: skipping Auditd watch path containing whitespace: $target"
         return 0
       }
+      identity="${target}|${permissions}|${key}"
+      [[ -n "${seen_watches[$identity]:-}" ]] && return 0
+      seen_watches["$identity"]=1
       printf -- '-w %s -p %s -k %s\n' "$target" "$permissions" "$key" >> "$enhanced_file"
     }
 
@@ -40,22 +44,16 @@ RULES
       add_watch "$executable" "x" "$key"
     }
 
-    # Shell startup persistence locations.
     for target in /etc/profile /etc/profile.d /etc/bash.bashrc /etc/shells; do
       add_watch "$target" "wa" "linux_security_persistence_bash"
     done
-
-    # Dynamic-loader persistence locations use a separate high-severity key.
     for target in /etc/ld.so.preload /etc/ld.so.conf /etc/ld.so.conf.d; do
       add_watch "$target" "wa" "linux_security_dynamic_loader"
     done
-
-    # SSH authorised-key changes in existing user home directories.
     for target in /root/.ssh /home/*/.ssh; do
       [[ -d "$target" ]] && add_watch "$target" "wa" "linux_security_ssh_keys"
     done
 
-    # Systemd service persistence, audit policy, firewall and kernel settings.
     add_watch /etc/systemd/system "wa" "linux_security_systemd"
     add_watch /etc/audit "wa" "linux_security_audit_config"
     add_watch /etc/audisp "wa" "linux_security_audit_config"
@@ -68,8 +66,7 @@ RULES
     add_watch /etc/sysctl.conf "wa" "linux_security_kernel_config"
     add_watch /etc/sysctl.d "wa" "linux_security_kernel_config"
 
-    # Watch execution of selected high-risk administrative tools only.
-    # This deliberately avoids a host-wide execve rule that can generate very high event volume.
+    # Narrow execution watches avoid a host-wide execve rule and its high event volume.
     add_exec_watch chattr "linux_security_immutable_tool"
     add_exec_watch debugfs "linux_security_rawdisk_tool"
     add_exec_watch getcap "linux_security_capability_tool"

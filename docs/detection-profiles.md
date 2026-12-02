@@ -22,7 +22,7 @@ The endpoint installer creates `/etc/audit/rules.d/60-linux-security-enhanced.ru
 - Systemd units, Auditd configuration, firewall configuration, kernel module configuration and sysctl configuration.
 - Execution of selected tools: `chattr`, `debugfs`, `getcap`, firewall managers, kernel module utilities and `setenforce`.
 
-The profile intentionally avoids a system-wide `execve` audit rule because it can generate very high event volume. It does not use `-D`, so it does not clear existing audit policy. Paths are added only when they exist on the endpoint. The separate file is loaded through `augenrules --load`.
+The profile intentionally avoids a system-wide `execve` audit rule because it can generate very high event volume. It does not use `-D`, so it does not clear existing audit policy. Paths are added only when they exist on the endpoint. Duplicate path/permission/key watches are de-duplicated before the rule file is loaded through `augenrules --load`.
 
 Auditd may be configured in immutable mode by existing policy. In that case, loading changes may fail until the host is rebooted or policy is changed under your normal change process. Review the output and existing rules before deploying.
 
@@ -30,10 +30,10 @@ Auditd may be configured in immutable mode by existing policy. In that case, loa
 
 | Wazuh rule | Audit key | Purpose |
 |---:|---|---|
-| 110100 | linux_security_persistence_bash | Shell startup and dynamic-loader persistence files |
+| 110100 | linux_security_persistence_bash | Shell startup file changes |
 | 110101 | linux_security_ssh_keys | Existing SSH directories and authorised-key material |
 | 110102 | linux_security_systemd | Systemd service persistence configuration |
-| 110103 | linux_security_persistence_bash + dynamic-loader path | Dynamic-loader persistence |
+| 110103 | linux_security_dynamic_loader | Dynamic-loader persistence |
 | 110104 | linux_security_audit_config | Audit policy/configuration changes |
 | 110105 | linux_security_firewall_config | Host firewall configuration changes |
 | 110106 | linux_security_kernel_config | Kernel module/sysctl configuration |
