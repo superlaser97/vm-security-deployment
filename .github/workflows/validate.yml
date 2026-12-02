@@ -26,6 +26,7 @@ jobs:
             integrations/security_scan.py \
             tests/test-scanner.py \
             tests/test-rule-files.py \
+            tests/test-deployment-config.py \
             wazuh-manager/validate-rule-ids.py
 
       - name: Check shell syntax
@@ -37,6 +38,9 @@ jobs:
 
       - name: Run offline scanner test
         run: python3 tests/test-scanner.py
+
+      - name: Validate deployment profile wiring
+        run: python3 tests/test-deployment-config.py
 
       - name: Validate Wazuh XML and rule references
         run: python3 tests/test-rule-files.py

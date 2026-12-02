@@ -47,7 +47,7 @@ The defaults enable both enhancements:
 - ENABLE_AUDITD_ENHANCED_PROFILE=true adds narrowly scoped audit watches for shell persistence, SSH keys, systemd, dynamic-loader, firewall, audit and kernel-module configuration, plus execution watches for selected high-risk administration tools.
 - ENABLE_YARA_METADATA_PROFILE=true asks YARA to include rule metadata in detection events. Rule metadata can include description, author, reference and severity. Missing or unrecognised severity metadata defaults to high so detections are not silently downgraded.
 
-Set either value to false in config/deployment.conf to disable that endpoint feature. The auditd profile writes a separate 60-linux-security-enhanced.rules file and does not clear existing audit rules. It does not enable system-wide execve auditing.
+Set either value to false in config/deployment.conf to disable that endpoint feature. The Auditd profile writes a separate 60-linux-security-enhanced.rules file and does not clear existing audit rules. It does not enable system-wide execve auditing.
 
 ## Wazuh Manager central configuration
 
@@ -82,6 +82,7 @@ The optional enhanced IDs are in a separate range from the base rules. The Manag
 ## Tests
 
     python3 tests/test-scanner.py
+    python3 tests/test-rule-files.py
     sudo ./tests/test-endpoint.sh
     sudo ./tests/test-endpoint.sh --emit-test-event
 
@@ -91,12 +92,16 @@ On the Wazuh Manager:
 
 The offline scanner test uses stub binaries and harmless fixtures; it does not use malware. Synthetic manager events do not prove live endpoint-to-manager delivery.
 
+## External dependencies and maintenance
+
+See [External Dependencies, Integration and Maintenance](docs/dependencies-and-maintenance.md) for the dependency register, official package sources, integration data flow, version compatibility, update/rollback procedures, YARA rule-pack provenance requirements and release checklist. Review it before changing package sources, tool versions, YARA rules or Wazuh Manager rules.
+
 ## SOCFortress reference
 
 The enhanced Auditd/YARA detection concepts were reviewed against [SOCFortress Wazuh-Rules](https://github.com/socfortress/Wazuh-Rules), particularly its [Auditd](https://github.com/socfortress/Wazuh-Rules/tree/main/Auditd) and [YARA](https://github.com/socfortress/Wazuh-Rules/tree/main/Yara) examples. This project uses a separately maintained, selective implementation that preserves its JSON event pipeline and Wazuh's native Auditd decoders; it does not run the SOCFortress bulk installer or wholesale-copy its rule files. SOCFortress is not affiliated with this project.
 
 ## Public repository safety and operations
 
-No credentials, private keys or internal network addresses are included in this source tree. The default Manager address is a documentation placeholder. The .gitignore is only a safeguard; review changes before every commit. Do not commit secrets, tokens, certificates, enrollment passwords, logs or scan output.
+No credentials, private keys or internal network addresses are included in this source tree. The default Manager address is a documentation placeholder. The .gitignore is only a safeguard; review changes before every commit. Do not commit secrets, tokens, certificates, enrollment passwords, logs or environment-specific configuration.
 
-Daily recursive scans can consume CPU, memory and disk I/O. Tune schedule and paths for the workload. Audit rules are a starter policy, not a complete compliance profile. The package does not install Wazuh Manager/Indexer/Dashboard, enable a firewall, change SSH access, quarantine detections or emit clean-scan alerts.
+Daily recursive scanning can consume CPU, memory and disk I/O. Tune paths and schedule for the workload. Audit rules are a starter policy, not a complete compliance profile. The package does not install Wazuh Manager/Indexer/Dashboard, enable a firewall, change SSH access, quarantine detections or emit clean-scan alerts.

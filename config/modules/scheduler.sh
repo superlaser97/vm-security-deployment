@@ -7,7 +7,7 @@ configure_daily_scans() {
   install -m 0750 "$BASE_DIR/integrations/security_scan.py" /opt/linux-security/bin/security_scan.py
 
   python3 - "$SCAN_PATHS" "$YARA_RULE_DIR" "$SECURITY_EVENT_LOG" "$SECURITY_OPERATIONAL_LOG" \
-    "$YARA_INCLUDE_METADATA_PROFILE" /etc/linux-security/security-scan.json <<'PY'
+    "$ENABLE_YARA_METADATA_PROFILE" /etc/linux-security/security-scan.json <<'PY'
 import json, pathlib, shlex, sys
 scan_paths, yara_dir, event_log, operational_log, metadata_profile, target = sys.argv[1:]
 data = {
