@@ -8,7 +8,7 @@
   <rule id="100501" level="12">
     <decoded_as>json</decoded_as>
     <field name="event_type">^yara_detection$</field>
-    <description>Linux Security: YARA rule $(rule) matched file $(file).</description>
+    <description>Linux Security: YARA rule $(rule) matched $(file); severity=$(rule_severity), reference=$(rule_reference).</description>
     <group>malware,yara,</group>
   </rule>
   <rule id="100502" level="8">

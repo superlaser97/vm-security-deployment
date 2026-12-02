@@ -14,12 +14,27 @@ verify_deployment() {
         printf 'FAIL command: %s\n' "$1"
       fi
     }
-    for cmd in wazuh-control clamscan freshclam yara auditctl python3; do check_cmd "$cmd"; done
+    for cmd in wazuh-control clamscan freshclam yara auditctl augenrules python3; do check_cmd "$cmd"; done
     for svc in wazuh-agent auditd; do
       if systemctl is-active --quiet "$svc"; then echo "PASS service: $svc active"; else echo "FAIL service: $svc not active"; fi
     done
-    [[ -s "$SECURITY_EVENT_LOG" ]] && echo "PASS event log non-empty" || echo "INFO event log has no events yet"
+    [[ -s "$SECURITY_EVENT_LOG" ]] && echo "PASS event log exists and is non-empty" || echo "INFO event log has no events yet"
     [[ -f /etc/cron.d/linux-security-daily-scan ]] && echo "PASS daily scan cron installed" || echo "FAIL daily scan cron missing"
+    if [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" == "true" ]]; then
+      [[ -s /etc/audit/rules.d/60-linux-security-enhanced.rules ]] && echo "PASS enhanced Auditd rule file installed" || echo "FAIL enhanced Auditd rule file missing"
+      auditctl -l 2>/dev/null | grep -q 'linux_security_ssh_keys' && echo "PASS enhanced SSH-key audit watch loaded" || echo "FAIL enhanced SSH-key audit watch not loaded"
+    else
+      echo "INFO enhanced Auditd profile disabled"
+    fi
+    python3 - <<'PY'
+import json, pathlib
+p = pathlib.Path("/etc/linux-security/security-scan.json")
+if p.exists():
+    cfg = json.loads(p.read_text())
+    print("YARA metadata profile: " + ("enabled" if cfg.get("yara_include_metadata", True) else "disabled"))
+else:
+    print("FAIL scanner configuration missing")
+PY
   } | tee "$REPORT_FILE"
   grep -q '^FAIL' "$REPORT_FILE" && die "One or more verification checks failed"
 }

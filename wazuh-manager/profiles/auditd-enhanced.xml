@@ -1,0 +1,100 @@
+<!--
+  Selective Auditd detections inspired by the SOCFortress Auditd use cases.
+  Uses Wazuh's native auditd decoder and the audit.key field.
+  The endpoint profile must load matching keys from 60-linux-security-enhanced.rules.
+  Local rule IDs 110100-110115 are reserved for this project.
+-->
+<group name="linux_security,audit,">
+  <rule id="110100" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_persistence_bash$</field>
+    <description>Linux Security: Shell startup or dynamic-loader persistence file changed.</description>
+    <mitre><id>T1546.004</id></mitre>
+    <group>audit,linux_security,persistence,</group>
+  </rule>
+  <rule id="110101" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_ssh_keys$</field>
+    <description>Linux Security: SSH directory or authorised-key material changed.</description>
+    <mitre><id>T1098.004</id></mitre>
+    <group>audit,linux_security,persistence,ssh,</group>
+  </rule>
+  <rule id="110102" level="9">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_systemd$</field>
+    <description>Linux Security: Systemd unit or service persistence configuration changed.</description>
+    <mitre><id>T1543.002</id></mitre>
+    <group>audit,linux_security,persistence,</group>
+  </rule>
+  <rule id="110103" level="12">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_persistence_bash$</field>
+    <match>/etc/ld.so.preload|/etc/ld.so.conf</match>
+    <description>Linux Security: Dynamic-loader configuration changed; investigate possible library hijacking.</description>
+    <mitre><id>T1574.006</id></mitre>
+    <group>audit,linux_security,persistence,</group>
+  </rule>
+  <rule id="110104" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_audit_config$</field>
+    <description>Linux Security: Auditd policy or audit configuration changed.</description>
+    <mitre><id>T1562.012</id></mitre>
+    <group>audit,linux_security,defense_evasion,</group>
+  </rule>
+  <rule id="110105" level="8">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_firewall_config$</field>
+    <description>Linux Security: Host firewall configuration changed.</description>
+    <mitre><id>T1562.004</id></mitre>
+    <group>audit,linux_security,defense_evasion,</group>
+  </rule>
+  <rule id="110106" level="9">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_kernel_config$</field>
+    <description>Linux Security: Kernel module or sysctl configuration changed.</description>
+    <mitre><id>T1547.006</id></mitre>
+    <group>audit,linux_security,persistence,</group>
+  </rule>
+  <rule id="110110" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_immutable_tool$</field>
+    <description>Linux Security: chattr executed; investigate removal or modification of immutable file attributes.</description>
+    <mitre><id>T1222.002</id></mitre>
+    <group>audit,linux_security,defense_evasion,</group>
+  </rule>
+  <rule id="110111" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_rawdisk_tool$</field>
+    <description>Linux Security: debugfs executed; investigate raw filesystem access.</description>
+    <mitre><id>T1006</id></mitre>
+    <group>audit,linux_security,defense_evasion,</group>
+  </rule>
+  <rule id="110112" level="5">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_capability_tool$</field>
+    <description>Linux Security: getcap executed; review capability discovery activity.</description>
+    <mitre><id>T1069.001</id></mitre>
+    <group>audit,linux_security,discovery,</group>
+  </rule>
+  <rule id="110113" level="8">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_firewall_tool$</field>
+    <description>Linux Security: Host firewall management command executed; verify the change was authorised.</description>
+    <mitre><id>T1562.004</id></mitre>
+    <group>audit,linux_security,defense_evasion,</group>
+  </rule>
+  <rule id="110114" level="9">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_module_tool$</field>
+    <description>Linux Security: Kernel module management command executed.</description>
+    <mitre><id>T1547.006</id></mitre>
+    <group>audit,linux_security,persistence,</group>
+  </rule>
+  <rule id="110115" level="10">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">^linux_security_mac_policy_tool$</field>
+    <description>Linux Security: SELinux enforcement mode command executed.</description>
+    <mitre><id>T1562.001</id></mitre>
+    <group>audit,linux_security,defense_evasion,</group>
+  </rule>
+</group>

@@ -1,0 +1,26 @@
+<!--
+  Optional YARA metadata severity mapping.
+  Endpoint scanner emits rule_severity from YARA -m metadata.
+  Missing/unrecognised severity is normalised to high by the endpoint integration.
+  Local rule IDs 110200-110202 are reserved for this project.
+-->
+<group name="linux_security,yara,">
+  <rule id="110200" level="14">
+    <if_sid>100501</if_sid>
+    <field name="rule_severity">^critical$</field>
+    <description>Linux Security: Critical YARA detection $(rule) in $(file); $(rule_description); reference=$(rule_reference).</description>
+    <group>malware,yara,critical,</group>
+  </rule>
+  <rule id="110201" level="12">
+    <if_sid>100501</if_sid>
+    <field name="rule_severity">^high$</field>
+    <description>Linux Security: High-severity YARA detection $(rule) in $(file); $(rule_description); reference=$(rule_reference).</description>
+    <group>malware,yara,high,</group>
+  </rule>
+  <rule id="110202" level="7">
+    <if_sid>100501</if_sid>
+    <field name="rule_severity">^medium$|^low$</field>
+    <description>Linux Security: YARA detection $(rule) in $(file); metadata severity=$(rule_severity); reference=$(rule_reference).</description>
+    <group>malware,yara,tuned_severity,</group>
+  </rule>
+</group>

@@ -19,10 +19,10 @@ Or download the current source tree as a ZIP:
 
 - Wazuh Agent – forwards endpoint telemetry to an existing central Wazuh Manager.
 - ClamAV – signature-based malware scanning and signature updates.
-- auditd – monitors selected identity, privilege, SSH and cron configuration changes.
-- YARA – scans files against locally supplied trusted YARA rules.
+- auditd – baseline configuration monitoring plus optional enhanced Linux activity auditing.
+- YARA – scans files against locally supplied trusted YARA rules and can attach rule metadata to detections.
 
-The integration writes detections and scan/integration errors to /var/log/linux-security/events.json. Clean scan completions remain in the operational log and are not sent as Wazuh alerts.
+The endpoint integration writes detections and scan/integration errors to /var/log/linux-security/events.json. Clean scan completions remain in the operational log and are not sent as Wazuh alerts.
 
 ## Before deployment
 
@@ -38,29 +38,46 @@ Edit config/deployment.conf, then run:
     chmod +x deploy.sh
     sudo ./deploy.sh
 
-Default scan schedule is 02:15 VM local time. Default paths are /home /tmp /var/tmp /opt /usr/local/bin. Add reviewed .yar or .yara files to /opt/linux-security/yara-rules; no third-party rules are bundled.
+Default scan schedule is 02:15 VM local time. Default scan paths are /home /tmp /var/tmp /opt /usr/local/bin. Add reviewed .yar or .yara files to /opt/linux-security/yara-rules; no third-party YARA signatures are bundled.
+
+### Optional endpoint profiles
+
+The defaults enable both enhancements:
+
+- ENABLE_AUDITD_ENHANCED_PROFILE=true adds narrowly scoped audit watches for shell persistence, SSH keys, systemd, dynamic-loader, firewall, audit and kernel-module configuration, plus execution watches for selected high-risk administration tools.
+- ENABLE_YARA_METADATA_PROFILE=true asks YARA to include rule metadata in detection events. Rule metadata can include description, author, reference and severity. Missing or unrecognised severity metadata defaults to high so detections are not silently downgraded.
+
+Set either value to false in config/deployment.conf to disable that endpoint feature. The auditd profile writes a separate 60-linux-security-enhanced.rules file and does not clear existing audit rules. It does not enable system-wide execve auditing.
 
 ## Wazuh Manager central configuration
 
-Ensure the linux-servers group exists. Copy wazuh-manager/ to the Manager and run:
+Ensure the linux-servers agent group exists. Copy wazuh-manager/ to the Manager and run:
 
     sudo ./apply-manager-config.sh linux-servers
+
+Review wazuh-manager/profiles.conf before applying. It controls the centrally installed Auditd and YARA enhanced detection profiles. These Manager-side settings must be aligned with the endpoint profile settings in config/deployment.conf.
+
+The helper backs up existing managed rules and agent.conf, checks incoming rule IDs against installed Wazuh rules, validates agent.conf, runs the Manager analysis configuration test, and restarts the Manager. It installs only this project's base rules and the selected profiles. It does not install SOCFortress's full ruleset or change global decoder exclusions.
+
+After installation, run:
+
     sudo ./test-rules.sh
 
-The helper backs up existing config, validates the shared agent.conf, tests Manager analysis configuration, and restarts the Manager. Review current FIM/syscheck policy and clustered-manager change procedures before applying.
+The test script uses synthetic events; confirm the rule IDs reported by wazuh-logtest on your actual Manager. Review existing FIM/syscheck policy and clustered-manager change procedures before applying.
 
-## Custom rules
+## Custom rule IDs
 
 | Rule ID | Detection | Level |
 |---:|---|---:|
 | 100500 | ClamAV malware detection | 12 |
 | 100501 | YARA match | 12 |
 | 100502 | Scanner/integration error | 8 |
-| 100510 | Auditd identity database change | 8 |
-| 100511 | Auditd sudo privilege configuration change | 10 |
-| 100512 | Auditd SSH configuration change | 8 |
-| 100513 | Auditd cron configuration change | 7 |
+| 100510–100513 | Baseline identity, privilege, SSH and cron changes | 7–10 |
 | 100599 | Explicit integration-test event | 3 |
+| 110100–110115 | Optional enhanced Auditd detections | 5–12 |
+| 110200–110202 | Optional YARA metadata severity mapping | 5–14 |
+
+The optional enhanced IDs are in a separate range from the base rules. The Manager installer checks for conflicts before installation. Rule IDs must still be reviewed against any local rules added after the installer runs.
 
 ## Tests
 
@@ -68,10 +85,18 @@ The helper backs up existing config, validates the shared agent.conf, tests Mana
     sudo ./tests/test-endpoint.sh
     sudo ./tests/test-endpoint.sh --emit-test-event
 
-Run sudo ./wazuh-manager/test-rules.sh on the Manager after custom rules are installed. Synthetic test events are not real detections.
+On the Wazuh Manager:
 
-## Public repository safety
+    sudo ./test-rules.sh
 
-No credentials, private keys or internal network addresses are included in this source tree. The default Manager address is a documentation placeholder. The .gitignore is only a safeguard; review staged changes before every commit. Do not commit secrets, tokens, certificates, enrollment passwords, logs or scan output.
+The offline scanner test uses stub binaries and harmless fixtures; it does not use malware. Synthetic manager events do not prove live endpoint-to-manager delivery.
 
-Daily recursive scanning can consume CPU, memory and disk I/O. Tune schedule and paths for the workload. Audit rules are a starter policy, not a complete compliance profile. The package does not install Wazuh Manager/Indexer/Dashboard, enable a firewall, change SSH access, quarantine detections or emit clean-scan alerts.
+## SOCFortress reference
+
+The enhanced Auditd/YARA detection concepts were reviewed against [SOCFortress Wazuh-Rules](https://github.com/socfortress/Wazuh-Rules), particularly its [Auditd](https://github.com/socfortress/Wazuh-Rules/tree/main/Auditd) and [YARA](https://github.com/socfortress/Wazuh-Rules/tree/main/Yara) examples. This project uses a separately maintained, selective implementation that preserves its JSON event pipeline and Wazuh's native Auditd decoders; it does not run the SOCFortress bulk installer or wholesale-copy its rule files. SOCFortress is not affiliated with this project.
+
+## Public repository safety and operations
+
+No credentials, private keys or internal network addresses are included in this source tree. The default Manager address is a documentation placeholder. The .gitignore is only a safeguard; review changes before every commit. Do not commit secrets, tokens, certificates, enrollment passwords, logs or scan output.
+
+Daily recursive scans can consume CPU, memory and disk I/O. Tune schedule and paths for the workload. Audit rules are a starter policy, not a complete compliance profile. The package does not install Wazuh Manager/Indexer/Dashboard, enable a firewall, change SSH access, quarantine detections or emit clean-scan alerts.

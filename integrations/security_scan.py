@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """Daily ClamAV/YARA scanner with structured Wazuh JSON event output."""
 from __future__ import annotations
+
 import datetime as dt
 import json
 import pathlib
+import re
 import socket
 import subprocess
 import sys
 import uuid
 from typing import Any
 
-CONFIG_PATH = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path("/etc/linux-security/security-scan.json")
+CONFIG_PATH = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(
+    "/etc/linux-security/security-scan.json"
+)
 CFG: dict[str, Any] = {}
 SCAN_ID = ""
+
 
 def load_config() -> dict[str, Any]:
     if not CONFIG_PATH.is_file():
@@ -23,8 +28,10 @@ def load_config() -> dict[str, Any]:
             raise ValueError(f"Missing config key: {key}")
     return cfg
 
+
 def now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat()
+
 
 def append_json(path: str, record: dict[str, Any]) -> None:
     target = pathlib.Path(path)
@@ -32,11 +39,20 @@ def append_json(path: str, record: dict[str, Any]) -> None:
     with target.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(record, sort_keys=True) + "\n")
 
+
 def emit(event_type: str, scanner: str, severity: str, result: str, **fields: Any) -> None:
-    record = {"timestamp": now(), "event_type": event_type, "hostname": socket.getfqdn(),
-              "scanner": scanner, "severity": severity, "result": result, "scan_id": SCAN_ID}
+    record = {
+        "timestamp": now(),
+        "event_type": event_type,
+        "hostname": socket.getfqdn(),
+        "scanner": scanner,
+        "severity": severity,
+        "result": result,
+        "scan_id": SCAN_ID,
+    }
     record.update(fields)
     append_json(CFG["event_log"], record)
+
 
 def operational(message: str) -> None:
     path = pathlib.Path(CFG["operational_log"])
@@ -44,11 +60,20 @@ def operational(message: str) -> None:
     with path.open("a", encoding="utf-8") as stream:
         stream.write(f"[{now()}] {message}\n")
 
+
 def run(cmd: list[str], timeout: int) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, text=True, capture_output=True, timeout=timeout, check=False)
 
+
+def scan_timeout() -> int:
+    try:
+        return max(1, int(CFG.get("scan_timeout_seconds", 14400)))
+    except (TypeError, ValueError):
+        return 14400
+
+
 def targets(paths: list[str]) -> list[str]:
-    existing = []
+    existing: list[str] = []
     for entry in paths:
         p = pathlib.Path(entry)
         if p.exists():
@@ -57,44 +82,133 @@ def targets(paths: list[str]) -> list[str]:
             operational(f"WARNING: scan path does not exist and was skipped: {entry}")
     return existing
 
+
 def clamav_scan(path: str) -> None:
     try:
-        result = run(["clamscan", "--recursive", "--infected", "--no-summary", path], 14400)
+        result = run(
+            ["clamscan", "--recursive", "--infected", "--no-summary", path],
+            scan_timeout(),
+        )
     except subprocess.TimeoutExpired:
-        emit("security_scan_error", "clamav", "high", "error", path=path, error="ClamAV scan timed out")
+        emit(
+            "security_scan_error", "clamav", "high", "error",
+            path=path, error="ClamAV scan timed out",
+        )
         operational(f"ERROR: ClamAV timeout for {path}")
         return
+
     if result.returncode == 1:
         for line in result.stdout.splitlines():
             if line.rstrip().endswith("FOUND"):
                 file_name, _, signature = line.partition(": ")
-                emit("clamav_detection", "clamav", "critical", "infected",
-                     file=file_name, signature=signature.removesuffix(" FOUND"))
+                emit(
+                    "clamav_detection", "clamav", "critical", "infected",
+                    file=file_name, signature=signature.removesuffix(" FOUND"),
+                )
     elif result.returncode != 0:
-        emit("security_scan_error", "clamav", "high", "error", path=path,
-             exit_code=result.returncode, error=(result.stderr.strip() or result.stdout.strip() or "ClamAV failed"))
+        emit(
+            "security_scan_error", "clamav", "high", "error",
+            path=path,
+            exit_code=result.returncode,
+            error=(result.stderr.strip() or result.stdout.strip() or "ClamAV failed"),
+        )
         operational(f"ERROR: ClamAV exited {result.returncode} for {path}")
 
+
+def parse_yara_metadata(raw: str) -> dict[str, str]:
+    """Parse YARA's -m metadata display (key=\"value\" pairs)."""
+    values: dict[str, str] = {}
+    pattern = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)="((?:\\.|[^"\\])*)"')
+    for match in pattern.finditer(raw):
+        value = match.group(2).replace(r'\"', '"').replace(r"\\", "\")
+        values[match.group(1).lower()] = value
+    return values
+
+
+def parse_yara_match(line: str, metadata_enabled: bool) -> tuple[str, str, str, dict[str, str]]:
+    """Return rule name, file path, raw metadata and parsed metadata."""
+    raw_metadata = ""
+    if metadata_enabled and " [" in line and "] " in line:
+        rule_name, rest = line.split(" [", 1)
+        raw_metadata, file_path = rest.split("] ", 1)
+    else:
+        parts = line.split(maxsplit=1)
+        if len(parts) != 2:
+            raise ValueError(f"Unrecognised YARA output line: {line}")
+        rule_name, file_path = parts
+    return rule_name.strip(), file_path.strip(), raw_metadata, parse_yara_metadata(raw_metadata)
+
+
+def severity_from_metadata(metadata: dict[str, str]) -> str:
+    value = (metadata.get("severity") or metadata.get("risk") or "high").strip().lower()
+    aliases = {
+        "critical": "critical",
+        "severe": "critical",
+        "high": "high",
+        "medium": "medium",
+        "moderate": "medium",
+        "low": "low",
+        "info": "low",
+        "informational": "low",
+    }
+    # Unknown/missing metadata stays high; metadata must not silently lower detections.
+    return aliases.get(value, "high")
+
+
 def yara_scan(path: str, rules: list[str]) -> None:
+    metadata_enabled = bool(CFG.get("yara_include_metadata", True))
     for rule_file in rules:
+        command = ["yara", "-r"]
+        if metadata_enabled:
+            command.append("-m")
+        command.extend([rule_file, path])
         try:
-            result = run(["yara", "-r", rule_file, path], 14400)
+            result = run(command, scan_timeout())
         except subprocess.TimeoutExpired:
-            emit("security_scan_error", "yara", "high", "error", path=path,
-                 rule_file=rule_file, error="YARA scan timed out")
+            emit(
+                "security_scan_error", "yara", "high", "error",
+                path=path, rule_file=rule_file, error="YARA scan timed out",
+            )
             operational(f"ERROR: YARA timeout for {path} using {rule_file}")
             continue
+
         if result.returncode == 0:
             for line in result.stdout.splitlines():
-                parts = line.split(maxsplit=1)
-                if len(parts) == 2:
-                    emit("yara_detection", "yara", "high", "matched",
-                         rule=parts[0], file=parts[1], rule_file=rule_file)
+                try:
+                    rule_name, file_path, raw_metadata, metadata = parse_yara_match(
+                        line, metadata_enabled
+                    )
+                except ValueError as exc:
+                    emit(
+                        "security_scan_error", "yara", "high", "error",
+                        path=path, rule_file=rule_file, error=str(exc),
+                    )
+                    continue
+                severity = severity_from_metadata(metadata)
+                emit(
+                    "yara_detection", "yara", severity, "matched",
+                    rule=rule_name,
+                    file=file_path,
+                    rule_file=rule_file,
+                    rule_severity=severity,
+                    rule_metadata=metadata,
+                    rule_metadata_raw=raw_metadata,
+                    rule_description=metadata.get("description", ""),
+                    rule_author=metadata.get("author", ""),
+                    rule_reference=metadata.get("reference", ""),
+                    rule_mitre=metadata.get("mitre", ""),
+                    yara_metadata_profile=("enabled" if metadata_enabled else "disabled"),
+                )
         elif result.returncode not in (1,):
-            emit("security_scan_error", "yara", "high", "error", path=path,
-                 rule_file=rule_file, exit_code=result.returncode,
-                 error=(result.stderr.strip() or "YARA failed"))
+            emit(
+                "security_scan_error", "yara", "high", "error",
+                path=path,
+                rule_file=rule_file,
+                exit_code=result.returncode,
+                error=(result.stderr.strip() or "YARA failed"),
+            )
             operational(f"ERROR: YARA exited {result.returncode} for {path}")
+
 
 def main() -> int:
     global CFG, SCAN_ID
@@ -103,19 +217,26 @@ def main() -> int:
     configured_paths = CFG["scan_paths"]
     if not isinstance(configured_paths, list) or not configured_paths:
         raise ValueError("scan_paths must be a non-empty list")
+
     existing = targets(configured_paths)
     rules_dir = pathlib.Path(CFG["yara_rule_dir"])
-    rules = sorted(str(p) for p in rules_dir.glob("*.yar")) + sorted(str(p) for p in rules_dir.glob("*.yara"))
+    rules = sorted(str(p) for p in rules_dir.glob("*.yar"))
+    rules += sorted(str(p) for p in rules_dir.glob("*.yara"))
     if not rules:
-        emit("security_scan_error", "yara", "high", "error",
-             error=f"no YARA .yar/.yara rules found in {rules_dir}; YARA scan skipped")
+        emit(
+            "security_scan_error", "yara", "high", "error",
+            error=f"no YARA .yar/.yara rules found in {rules_dir}; YARA scan skipped",
+        )
         operational(f"ERROR: YARA skipped because no .yar/.yara rules were found in {rules_dir}")
+
     for path in existing:
         clamav_scan(path)
         if rules:
             yara_scan(path, rules)
+
     operational(f"Daily security scan completed; scan_id={SCAN_ID}")
     return 0
+
 
 if __name__ == "__main__":
     try:
@@ -124,8 +245,10 @@ if __name__ == "__main__":
         try:
             CFG = load_config()
             SCAN_ID = str(uuid.uuid4())
-            emit("security_scan_error", "orchestrator", "high", "error",
-                 error=f"unhandled scanner exception: {type(exc).__name__}: {exc}")
+            emit(
+                "security_scan_error", "orchestrator", "high", "error",
+                error=f"unhandled scanner exception: {type(exc).__name__}: {exc}",
+            )
             operational(f"FATAL: {type(exc).__name__}: {exc}")
         except Exception as nested:
             print(f"FATAL: {exc}; unable to write event: {nested}", file=sys.stderr)

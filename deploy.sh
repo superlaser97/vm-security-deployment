@@ -10,13 +10,17 @@ mkdir -p "$LOG_DIR"
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG_FILE"; }
 die() { log "ERROR: $*"; exit 1; }
 trap 'rc=$?; log "ERROR: command failed at line ${LINENO} (exit ${rc})"; exit "$rc"' ERR
+
 [[ $EUID -eq 0 ]] || die "Run as root: sudo ./deploy.sh"
 [[ -r "$CONFIG_FILE" ]] || die "Missing config file: $CONFIG_FILE"
 source "$CONFIG_FILE"
+
 : "${WAZUH_MANAGER:?Set WAZUH_MANAGER in config/deployment.conf}"
 : "${WAZUH_AGENT_NAME:=$(hostname -f 2>/dev/null || hostname)}"
 : "${WAZUH_AGENT_GROUP:=linux-servers}"
 : "${WAZUH_AGENT_VERSION:=}"
+: "${ENABLE_AUDITD_ENHANCED_PROFILE:=true}"
+: "${ENABLE_YARA_METADATA_PROFILE:=true}"
 : "${SCAN_PATHS:=/home /tmp /var/tmp /opt /usr/local/bin}"
 : "${SCAN_HOUR:=2}"
 : "${SCAN_MINUTE:=15}"
@@ -24,8 +28,12 @@ source "$CONFIG_FILE"
 : "${CLAMAV_LOG:=/var/log/clamav/daily-scan.log}"
 : "${SECURITY_EVENT_LOG:=/var/log/linux-security/events.json}"
 : "${SECURITY_OPERATIONAL_LOG:=/var/log/linux-security/scan.log}"
+
+case "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" in true|false) ;; *) die "ENABLE_AUDITD_ENHANCED_PROFILE must be true or false" ;; esac
+case "${ENABLE_YARA_METADATA_PROFILE,,}" in true|false) ;; *) die "ENABLE_YARA_METADATA_PROFILE must be true or false" ;; esac
 command -v systemctl >/dev/null 2>&1 || die "systemd is required"
 command -v curl >/dev/null 2>&1 || die "curl is required"
+
 . "$BASE_DIR/config/modules/common.sh"
 . "$BASE_DIR/config/modules/packages.sh"
 . "$BASE_DIR/config/modules/wazuh.sh"
@@ -35,6 +43,7 @@ command -v curl >/dev/null 2>&1 || die "curl is required"
 . "$BASE_DIR/config/modules/events.sh"
 . "$BASE_DIR/config/modules/scheduler.sh"
 . "$BASE_DIR/config/modules/verify.sh"
+
 log "Starting Linux VM security deployment"
 detect_os
 log "Detected: $PRETTY_NAME ($OS_ID/$OS_VERSION_ID, family=$OS_FAMILY)"
