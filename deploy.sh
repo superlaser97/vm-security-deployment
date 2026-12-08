@@ -3,19 +3,67 @@ set -Eeuo pipefail
 umask 027
 BASE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_FILE="${BASE_DIR}/config/deployment.conf"
-LOG_DIR="${BASE_DIR}/logs"
+LOG_DIR="${DEPLOY_LOG_DIR:-${BASE_DIR}/logs}"
 LOG_FILE="${LOG_DIR}/deployment-$(date +%Y%m%d-%H%M%S).log"
 REPORT_FILE="${LOG_DIR}/verification-$(date +%Y%m%d-%H%M%S).txt"
 mkdir -p "$LOG_DIR"
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG_FILE"; }
 die() { log "ERROR: $*"; exit 1; }
-trap 'rc=$?; log "ERROR: command failed at line ${LINENO} (exit ${rc})"; exit "$rc"' ERR
+usage() {
+  cat <<'USAGE'
+Usage: sudo ./deploy.sh [--manager ADDRESS]
+
+Options:
+  -m, --manager ADDRESS       Wazuh Manager/load-balancer DNS name or IP address.
+      --manager-ip ADDRESS    Alias for --manager.
+      --manager-address ADDR  Alias for --manager.
+  -h, --help                  Show this help.
+
+When no manager address is supplied and the config still contains its example
+placeholder, the installer prompts for an address. In non-interactive sessions,
+pass --manager explicitly.
+USAGE
+}
+MANAGER_OVERRIDE=""
+while (($#)); do
+  case "$1" in
+    -m|--manager|--manager-ip|--manager-address)
+      if (($# < 2)); then usage >&2; die "Missing address after $1"; fi
+      MANAGER_OVERRIDE="$2"
+      shift 2
+      ;;
+    --manager=*|--manager-ip=*|--manager-address=*)
+      MANAGER_OVERRIDE="${1#*=}"
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      usage >&2
+      die "Unknown argument: $1"
+      ;;
+  esac
+done
 
 [[ $EUID -eq 0 ]] || die "Run as root: sudo ./deploy.sh"
 [[ -r "$CONFIG_FILE" ]] || die "Missing config file: $CONFIG_FILE"
 source "$CONFIG_FILE"
 
-: "${WAZUH_MANAGER:?Set WAZUH_MANAGER in config/deployment.conf}"
+WAZUH_MANAGER="${MANAGER_OVERRIDE:-${WAZUH_MANAGER:-}}"
+if [[ -z "$WAZUH_MANAGER" || "$WAZUH_MANAGER" == "wazuh-manager.example.internal" ]]; then
+  if [[ -r /dev/tty ]]; then
+    printf 'Enter the Wazuh Manager or load-balancer DNS name/IP: ' > /dev/tty
+    IFS= read -r WAZUH_MANAGER < /dev/tty || die "Could not read the Wazuh Manager address."
+  else
+    die "Wazuh Manager address is required. Re-run with --manager ADDRESS."
+  fi
+fi
+if [[ ! "$WAZUH_MANAGER" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]*$ && ! "$WAZUH_MANAGER" =~ ^[A-Fa-f0-9:]+$ ]]; then
+  die "Invalid Wazuh Manager address. Use a DNS name, IPv4 address, or IPv6 address without brackets."
+fi
+[[ ${#WAZUH_MANAGER} -le 253 ]] || die "Wazuh Manager address is too long."
 : "${WAZUH_AGENT_NAME:=$(hostname -f 2>/dev/null || hostname)}"
 : "${WAZUH_AGENT_GROUP:=linux-servers}"
 : "${WAZUH_AGENT_VERSION:=}"

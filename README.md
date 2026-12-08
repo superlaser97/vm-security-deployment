@@ -2,18 +2,40 @@
 
 Modular Linux VM security deployment package for Wazuh Agent, ClamAV, auditd and YARA.
 
-## Retrieve on a Linux VM
+## Quick install on a Linux VM
+
+The bootstrap installer downloads the repository over HTTPS, extracts it into a temporary directory, and runs the normal deployment script. Logs and verification reports are retained under /var/log/linux-security-deployment.
+
+For a one-line installation with a Wazuh Manager/load-balancer address:
+
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh | sudo bash -s -- --manager wazuh-lb.example.internal
+
+Use an IP address in the same option when preferred:
+
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh | sudo bash -s -- --manager 192.0.2.10
+
+Omit --manager to be prompted for the address:
+
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh | sudo bash
+
+The bootstrap accepts --ref to select a branch, tag, or commit. For repeatable deployments, pin both the bootstrap URL and downloaded source to the same reviewed commit:
+
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/COMMIT_SHA/install.sh | sudo bash -s -- --ref COMMIT_SHA --manager 192.0.2.10
+
+**Security note:** piping a remote script into a root shell executes downloaded code with full system privileges. Review the installer and the selected repository ref first. Pinning a reviewed commit avoids silently changing to a newer main branch revision.
+
+## Manual installation
 
 Clone the public repository:
 
     git clone https://github.com/superlaser97/vm-security-deployment.git
     cd vm-security-deployment
 
-Or download the current source tree as a ZIP:
+Run the installer with the Manager address:
 
-    curl -fL -o vm-security-deployment.zip https://github.com/superlaser97/vm-security-deployment/archive/refs/heads/main.zip
-    unzip vm-security-deployment.zip
-    cd vm-security-deployment-main
+    sudo ./deploy.sh --manager 192.0.2.10
+
+You can also run sudo ./deploy.sh without --manager; it prompts when the config still contains the example placeholder. Use --help to see the supported arguments.
 
 ## Components
 
@@ -26,7 +48,7 @@ The endpoint integration writes detections and scan/integration errors to /var/l
 
 ## Before deployment
 
-The Manager address in config/deployment.conf is a documentation placeholder: wazuh-manager.example.internal. Replace it with the Manager address reachable from the target VM. Check the installed Wazuh Manager version and set a compatible WAZUH_AGENT_VERSION where appropriate. Keep any local enrollment password/configuration private.
+Supply the Wazuh Manager or load-balancer DNS name/IP using --manager, or enter it when prompted. The address is written into the Wazuh Agent package deployment configuration; it can be supplied before the Manager is online, but the Agent will not connect until the server/listener and network path are available. Check the installed Wazuh Manager version and set a compatible WAZUH_AGENT_VERSION where appropriate. Keep any local enrollment password/configuration private.
 
 The package targets Ubuntu 22.04/24.04, Debian 12/13, Rocky Linux 9, AlmaLinux 9 and RHEL 9 (best effort; repository requirements vary). Validate each exact image and Wazuh version in disposable VMs before production use. It has not been tested against your live Wazuh Manager or every distribution variant.
 
@@ -36,7 +58,7 @@ Edit config/deployment.conf, then run:
 
     chmod 600 config/deployment.conf
     chmod +x deploy.sh
-    sudo ./deploy.sh
+    sudo ./deploy.sh --manager wazuh-lb.example.internal
 
 Default scan schedule is 02:15 VM local time. Default scan paths are /home /tmp /var/tmp /opt /usr/local/bin. Add reviewed .yar or .yara files to /opt/linux-security/yara-rules; no third-party YARA signatures are bundled.
 

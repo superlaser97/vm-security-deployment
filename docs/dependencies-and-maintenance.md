@@ -5,6 +5,8 @@
 
 This guide identifies the external software, package repositories, signature/rule sources and CI actions used by the project. It explains how each dependency integrates, who maintains it, how to update it safely and how to validate changes. It complements the root README.
 
+The optional install.sh bootstrap downloads a selected GitHub branch, tag or commit over HTTPS, extracts it into a temporary directory, and invokes deploy.sh. It requires curl and tar, and retains bootstrap deployment logs under /var/log/linux-security-deployment. The convenience curl | sudo bash form executes downloaded code as root; review the script and pin a reviewed commit for repeatable deployments.
+
 ## 1. Dependency model
 
 The project does not build or vendor the main security products. Endpoint packages are obtained from the operating-system repositories and the official Wazuh package repository. ClamAV obtains malware signatures separately through FreshClam. YARA rules are supplied and reviewed by the operator; the installer does not automatically download a third-party rule pack.

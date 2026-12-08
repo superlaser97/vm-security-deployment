@@ -14,7 +14,12 @@ verify_deployment() {
         printf 'FAIL command: %s\n' "$1"
       fi
     }
-    for cmd in wazuh-control clamscan freshclam yara auditctl augenrules python3; do check_cmd "$cmd"; done
+    if [[ -x /var/ossec/bin/wazuh-control ]]; then
+      echo "PASS command: wazuh-control (/var/ossec/bin/wazuh-control)"
+    else
+      echo "FAIL command: wazuh-control missing at /var/ossec/bin/wazuh-control"
+    fi
+    for cmd in clamscan freshclam yara auditctl augenrules python3; do check_cmd "$cmd"; done
     for svc in wazuh-agent auditd; do
       if systemctl is-active --quiet "$svc"; then echo "PASS service: $svc active"; else echo "FAIL service: $svc not active"; fi
     done

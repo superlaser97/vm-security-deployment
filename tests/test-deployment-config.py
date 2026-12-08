@@ -7,6 +7,8 @@ config = (ROOT / "config/deployment.conf").read_text(encoding="utf-8")
 deploy = (ROOT / "deploy.sh").read_text(encoding="utf-8")
 scheduler = (ROOT / "config/modules/scheduler.sh").read_text(encoding="utf-8")
 manager = (ROOT / "wazuh-manager/profiles.conf").read_text(encoding="utf-8")
+verify = (ROOT / "config/modules/verify.sh").read_text(encoding="utf-8")
+bootstrap = (ROOT / "install.sh").read_text(encoding="utf-8")
 
 required = ("ENABLE_AUDITD_ENHANCED_PROFILE", "ENABLE_YARA_METADATA_PROFILE")
 for name in required:
@@ -24,4 +26,26 @@ assert '"yara_include_metadata"' in scheduler, (
     "generated scanner config must include the yara_include_metadata key"
 )
 
-print("PASS: endpoint and Manager profile switches are present and wired to scanner configuration")
+assert "--manager" in deploy and "--manager-address" in deploy, (
+    "deploy.sh must accept an explicit Wazuh Manager address"
+)
+assert "/dev/tty" in deploy and "Enter the Wazuh Manager" in deploy, (
+    "deploy.sh must prompt for the Manager address when the config placeholder is unchanged"
+)
+assert 'LOG_DIR="${DEPLOY_LOG_DIR:-${BASE_DIR}/logs}"' in deploy, (
+    "deploy.sh must support a persistent log directory for bootstrap installs"
+)
+assert '[[ -x /var/ossec/bin/wazuh-control ]]' in verify, (
+    "verification must check wazuh-control at its installed absolute path"
+)
+assert "for cmd in wazuh-control" not in verify, (
+    "verification must not require wazuh-control to be in PATH"
+)
+assert "codeload.github.com" in bootstrap and "--ref" in bootstrap, (
+    "bootstrap installer must download the selected repository ref"
+)
+assert '"${DEPLOY_ARGS[@]}"' in bootstrap, (
+    "bootstrap installer must forward deploy options such as --manager"
+)
+
+print("PASS: endpoint/Manager profile wiring, Manager prompt/CLI, bootstrap flow and Wazuh control verification")
