@@ -85,19 +85,54 @@ For a full distributed Wazuh deployment, follow [Wazuh Server Cluster Setup](doc
 
 ## Wazuh Manager central configuration
 
-Ensure the linux-servers agent group exists. Copy wazuh-manager/ to the Manager and run:
+Run these steps on the **Wazuh master node only**. Do not run the helper on a worker, indexer, dashboard, or endpoint VM. The examples below assume the Wazuh 4.x installation path (/var/ossec) and an Ubuntu/Debian Manager.
 
-    sudo ./apply-manager-config.sh linux-servers
+1. Install Git if it is not already installed:
 
-Review wazuh-manager/profiles.conf before applying. It controls the centrally installed Auditd and YARA enhanced detection profiles. These Manager-side settings must be aligned with the endpoint profile settings in config/deployment.conf.
+       sudo apt update
+       sudo apt install -y git
 
-The helper backs up existing managed rules and agent.conf only when a managed file needs changing, checks incoming rule IDs against installed Wazuh rules, validates agent.conf, runs the Manager analysis configuration test, and restarts the Manager only after a change. Re-running it with identical source files is a no-op apart from validation and service health checks. It installs only this project's base rules and the selected profiles. It does not install SOCFortress's full ruleset or change global decoder exclusions.
+2. Clone the repository onto the Wazuh master:
 
-After installation, run:
+       sudo git clone https://github.com/superlaser97/vm-security-deployment.git /opt/vm-security-deployment
 
-    sudo ./test-rules.sh
+   If the repository is already present at that path, do not clone it again. Update the existing checkout when appropriate with:
 
-The test script uses synthetic events; confirm the rule IDs reported by wazuh-logtest on your actual Manager. Review existing FIM/syscheck policy and clustered-manager change procedures before applying.
+       sudo git -C /opt/vm-security-deployment pull --ff-only
+
+3. Change into the Manager configuration directory:
+
+       cd /opt/vm-security-deployment/wazuh-manager
+
+   Run the remaining commands from this directory. This is important because the helper reads its rule XML files, profiles, and validation script relative to its own location.
+
+4. Check that the `linux-servers` agent group exists:
+
+       sudo /var/ossec/bin/agent_groups -l
+
+   If `linux-servers` is not listed, create it:
+
+       sudo /var/ossec/bin/agent_groups -a -g linux-servers -q
+
+   Run the list command again to confirm the group is present.
+
+5. Review the centrally installed Auditd and YARA profile switches:
+
+       sudo nano profiles.conf
+
+   Keep these settings aligned with `ENABLE_AUDITD_ENHANCED_PROFILE` and `ENABLE_YARA_METADATA_PROFILE` in the endpoint's `config/deployment.conf`.
+
+6. Apply the Manager configuration:
+
+       sudo ./apply-manager-config.sh linux-servers
+
+7. Run the synthetic rule tests:
+
+       sudo ./test-rules.sh
+
+The helper backs up existing managed rules and `agent.conf` only when a managed file needs changing, checks incoming rule IDs against installed Wazuh rules, validates `agent.conf`, runs the Manager analysis configuration test, and restarts the Manager only after a change. Re-running it with identical source files is a no-op apart from validation and service health checks. It installs only this project's base rules and the selected profiles. It does not install SOCFortress's full ruleset or change global decoder exclusions.
+
+Wazuh synchronises the master-managed rules and shared group configuration to the workers. Do not manually copy these files to individual workers. The test script uses synthetic events; confirm the rule IDs reported by `wazuh-logtest` on your actual Manager. Review existing FIM/syscheck policy and clustered-manager change procedures before applying.
 
 ## Custom rule IDs
 
