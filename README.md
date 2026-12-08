@@ -79,6 +79,10 @@ The defaults enable both enhancements:
 
 Set either value to false in config/deployment.conf to disable that endpoint feature. The Auditd profile writes a separate 60-linux-security-enhanced.rules file and does not clear existing audit rules. It does not enable system-wide execve auditing.
 
+## Wazuh server cluster setup
+
+For a full distributed Wazuh deployment, follow [Wazuh Server Cluster Setup](docs/wazuh-server-cluster-setup.md) before configuring endpoint agents. It covers the indexer cluster, Wazuh server master/workers, dashboard, load balancer, firewall ports, certificates, version alignment, validation, and the point at which to install this repository's custom rules. This repository does not install the Wazuh central components.
+
 ## Wazuh Manager central configuration
 
 Ensure the linux-servers agent group exists. Copy wazuh-manager/ to the Manager and run:
