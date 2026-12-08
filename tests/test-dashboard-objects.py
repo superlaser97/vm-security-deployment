@@ -21,6 +21,17 @@ by_id = {obj["id"]: obj for obj in objects}
 assert len(by_id) == len(objects), "Saved-object IDs must be unique within the package."
 
 dashboard = by_id["linux-vm-security-dashboard"]
+
+# The dashboard-only import is for cases where its dependent searches are
+# already present on the target Dashboard instance.
+DASHBOARD_ONLY = ROOT / "wazuh-dashboard" / "linux-vm-security-dashboard-only.ndjson"
+dashboard_only_lines = [
+    json.loads(line)
+    for line in DASHBOARD_ONLY.read_text(encoding="utf-8").splitlines()
+    if line.strip()
+]
+assert len(dashboard_only_lines) == 1, "Dashboard-only package must contain exactly one saved object."
+assert dashboard_only_lines[0] == dashboard, "Dashboard-only package must match the dashboard in the full package."
 assert dashboard["type"] == "dashboard"
 assert dashboard.get("migrationVersion", {}).get("dashboard") == "7.9.3", "Dashboard migration metadata must stay compatible with the documented 7.9.3 import ceiling."
 refresh_interval = dashboard["attributes"].get("refreshInterval")

@@ -33,6 +33,10 @@ The saved objects reference the standard Wazuh index-pattern saved-object ID `wa
 5. Import the saved objects. If the importer asks you to resolve the index-pattern reference, select the existing `wazuh-alerts-*` pattern.
 6. Open **Dashboards** and select **Linux VM Security**.
 
+### Import only the dashboard after its searches succeeded
+
+If an earlier import successfully created the five **Linux VM Security** saved searches but reported an error for the dashboard itself, import [`linux-vm-security-dashboard-only.ndjson`](../wazuh-dashboard/linux-vm-security-dashboard-only.ndjson). This file contains only the dashboard object and expects the five saved searches and the `wazuh-alerts-*` index pattern to already exist. It avoids re-importing the saved searches.
+
 The import creates or updates only the saved objects in this package. It does not overwrite Wazuh's built-in dashboards, change the system-wide default dashboard, alter user roles, or modify indexer data. Choose overwrite only when intentionally updating an earlier copy of this project's saved objects.
 
 ## Filters used by the dashboard
