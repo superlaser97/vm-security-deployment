@@ -52,6 +52,8 @@ jobs:
 
       - name: Validate Manager rule-parent preflight
         run: python3 tests/test-manager-rule-validation.py
+      - name: Test idempotent Wazuh agent-group setup
+        run: bash tests/test-manager-group-setup.sh
 
       - name: Validate Dashboard saved objects
         run: python3 tests/test-dashboard-objects.py

@@ -31,15 +31,13 @@ trap cleanup EXIT
 [[ -x "$BASE_DIR/test-rules.sh" ]] || fail "Manager rule test script is missing or not executable."
 [[ -r "$RULE_SOURCE" && -r "$AGENT_SOURCE" && -r "$PROFILE_CONFIG" ]] || fail "Required Manager configuration files are missing."
 [[ -r "$BASE_DIR/validate-rule-ids.py" ]] || fail "Rule ID validator is missing."
+[[ -r "$BASE_DIR/group-utils.sh" ]] || fail "Wazuh agent-group helper is missing."
 [[ "$GROUP_NAME" =~ ^[A-Za-z0-9_.-]+$ ]] || fail "Invalid agent group name."
 
-GROUP_LIST="$("${MANAGER_HOME}/bin/agent_groups" -l)" || fail "Could not list Wazuh agent groups."
-if ! awk '{$1=$1}; NF {print}' <<< "$GROUP_LIST" | grep -Fxq -- "$GROUP_NAME"; then
-  log "Agent group '$GROUP_NAME' does not exist; creating it."
-  "${MANAGER_HOME}/bin/agent_groups" -a -g "$GROUP_NAME" -q || fail "Could not create agent group '$GROUP_NAME'."
-  GROUP_LIST="$("${MANAGER_HOME}/bin/agent_groups" -l)" || fail "Could not verify Wazuh agent groups."
-  awk '{$1=$1}; NF {print}' <<< "$GROUP_LIST" | grep -Fxq -- "$GROUP_NAME" || fail "Agent group '$GROUP_NAME' was not listed after creation."
-fi
+# Wazuh formats group listings as "<group-name> (<agent-count>)".
+# Use the shared helper to recognise this format and handle "already exists" safely.
+source "$BASE_DIR/group-utils.sh"
+wazuh_ensure_agent_group "${MANAGER_HOME}/bin/agent_groups" "$GROUP_NAME" || fail "Could not ensure Wazuh agent group '$GROUP_NAME'."
 
 source "$PROFILE_CONFIG"
 : "${ENABLE_AUDITD_ENHANCED_PROFILE:=true}"
