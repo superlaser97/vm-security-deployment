@@ -22,6 +22,7 @@ assert len(by_id) == len(objects), "Saved-object IDs must be unique within the p
 
 dashboard = by_id["linux-vm-security-dashboard"]
 assert dashboard["type"] == "dashboard"
+assert dashboard.get("migrationVersion", {}).get("dashboard") == "7.9.3", "Dashboard migration metadata must stay compatible with the documented 7.9.3 import ceiling."
 dashboard_query = json.loads(
     dashboard["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"]
 )["query"]["query"]
@@ -30,6 +31,7 @@ assert "100599" in dashboard_query and "not" in dashboard_query.lower()
 
 panels = json.loads(dashboard["attributes"]["panelsJSON"])
 assert len(panels) == 4, f"Expected four dashboard panels, found {len(panels)}"
+assert all(panel.get("version") == "7.9.3" for panel in panels), "Embedded panel versions must match the 7.9.3 compatibility target."
 reference_names = {ref["name"] for ref in dashboard["references"]}
 assert all(panel["panelRefName"] in reference_names for panel in panels)
 

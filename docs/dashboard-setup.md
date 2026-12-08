@@ -84,4 +84,4 @@ The saved searches filter by this project's rule IDs. If rule IDs change, update
 
 ## Compatibility
 
-The package uses standard saved-search, dashboard, and index-pattern references for Wazuh Dashboard/OpenSearch Dashboards. It is prepared for the repository's Wazuh 4.14.x example environment. Saved-object import compatibility can vary across Dashboard versions; test the import on a non-production Dashboard before distributing it to users.
+The package uses standard saved-search, dashboard, and index-pattern references for Wazuh Dashboard/OpenSearch Dashboards. Its dashboard saved-object migration metadata and embedded panel version fields are deliberately set to `7.9.3`, matching the maximum dashboard migration version reported by the affected importer. This is a saved-object migration level, not the Wazuh or OpenSearch Dashboards product version. OpenSearch Dashboards can migrate older saved objects forward, but cannot migrate objects exported from a newer version backward; test imports on a non-production Dashboard before distributing the package.
