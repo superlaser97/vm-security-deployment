@@ -27,6 +27,8 @@ jobs:
             tests/test-scanner.py \
             tests/test-rule-files.py \
             tests/test-deployment-config.py \
+            tests/test-manager-rule-validation.py \
+            tests/test-dashboard-objects.py \
             wazuh-manager/validate-rule-ids.py
 
       - name: Check shell syntax
@@ -47,7 +49,9 @@ jobs:
 
       - name: Validate Wazuh XML and rule references
         run: python3 tests/test-rule-files.py
+
       - name: Validate Manager rule-parent preflight
         run: python3 tests/test-manager-rule-validation.py
+
       - name: Validate Dashboard saved objects
         run: python3 tests/test-dashboard-objects.py

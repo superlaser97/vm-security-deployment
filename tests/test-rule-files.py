@@ -14,7 +14,7 @@ XML_FILES = [
 
 rule_ids: dict[str, Path] = {}
 rule_refs: list[tuple[str, Path]] = []
-rule_elements: dict[str, ET.Element] = []
+rule_elements: dict[str, ET.Element] = {}
 
 for xml_file in XML_FILES:
     root = ET.parse(xml_file).getroot()
