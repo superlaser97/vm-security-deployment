@@ -42,5 +42,8 @@ jobs:
       - name: Validate deployment profile wiring
         run: python3 tests/test-deployment-config.py
 
+      - name: Test idempotent file-writing helpers
+        run: bash tests/test-idempotency.sh
+
       - name: Validate Wazuh XML and rule references
         run: python3 tests/test-rule-files.py

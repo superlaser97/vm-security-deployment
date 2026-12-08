@@ -4,8 +4,8 @@ umask 027
 BASE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_FILE="${BASE_DIR}/config/deployment.conf"
 LOG_DIR="${DEPLOY_LOG_DIR:-${BASE_DIR}/logs}"
-LOG_FILE="${LOG_DIR}/deployment-$(date +%Y%m%d-%H%M%S).log"
-REPORT_FILE="${LOG_DIR}/verification-$(date +%Y%m%d-%H%M%S).txt"
+LOG_FILE="${LOG_DIR}/deployment-$(date +%Y%m%d-%H%M%S)-$.log"
+REPORT_FILE="${LOG_DIR}/verification-$(date +%Y%m%d-%H%M%S)-$.txt"
 mkdir -p "$LOG_DIR"
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG_FILE"; }
 die() { log "ERROR: $*"; exit 1; }
@@ -51,7 +51,11 @@ done
 [[ -r "$CONFIG_FILE" ]] || die "Missing config file: $CONFIG_FILE"
 source "$CONFIG_FILE"
 
+MANAGER_STATE_FILE="/etc/linux-security/wazuh-manager"
 WAZUH_MANAGER="${MANAGER_OVERRIDE:-${WAZUH_MANAGER:-}}"
+if [[ -z "$MANAGER_OVERRIDE" && "$WAZUH_MANAGER" == "wazuh-manager.example.internal" && -s "$MANAGER_STATE_FILE" ]]; then
+  WAZUH_MANAGER="$(< "$MANAGER_STATE_FILE")"
+fi
 if [[ -z "$WAZUH_MANAGER" || "$WAZUH_MANAGER" == "wazuh-manager.example.internal" ]]; then
   if [[ -r /dev/tty ]]; then
     printf 'Enter the Wazuh Manager or load-balancer DNS name/IP: ' > /dev/tty
@@ -97,6 +101,12 @@ detect_os
 log "Detected: $PRETTY_NAME ($OS_ID/$OS_VERSION_ID, family=$OS_FAMILY)"
 validate_os
 install_base_packages
+
+# Prevent overlapping invocations from changing the same managed files.
+exec 9>/run/lock/linux-security-deployment.lock
+flock -n 9 || die "Another Linux VM security deployment is already running."
+write_file_if_changed "$MANAGER_STATE_FILE" 0600 <<< "$WAZUH_MANAGER"
+[[ "$WRITE_CHANGED" != true ]] || log "Saved Wazuh Manager address for subsequent runs."
 install_wazuh_agent
 configure_clamav
 configure_auditd

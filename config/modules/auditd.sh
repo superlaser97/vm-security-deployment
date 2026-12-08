@@ -1,8 +1,9 @@
 configure_auditd() {
-  log "Configuring baseline auditd rules"
+  log "Ensuring baseline and selected enhanced Auditd rules are configured"
   install -d -m 0750 /etc/audit/rules.d
+  local rules_changed=false active_rules expected_key
 
-  cat > /etc/audit/rules.d/50-linux-security.rules <<'RULES'
+  write_file_if_changed /etc/audit/rules.d/50-linux-security.rules 0640 <<'RULES'
 # Baseline identity, privilege, SSH and cron configuration monitoring.
 -w /etc/passwd -p wa -k linux_security_identity
 -w /etc/group -p wa -k linux_security_identity
@@ -16,11 +17,14 @@ configure_auditd() {
 -w /etc/cron.d/ -p wa -k linux_security_cron
 -w /etc/cron.daily/ -p wa -k linux_security_cron
 RULES
+  [[ "$WRITE_CHANGED" != true ]] || rules_changed=true
 
   local enhanced_file="/etc/audit/rules.d/60-linux-security-enhanced.rules"
   if [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" == "true" ]]; then
-    log "Enabling optional enhanced Auditd detection profile"
-    : > "$enhanced_file"
+    log "Ensuring optional enhanced Auditd detection profile"
+    local enhanced_tmp
+    enhanced_tmp="$(mktemp /etc/audit/rules.d/.60-linux-security-enhanced.XXXXXX)"
+    : > "$enhanced_tmp"
     declare -A seen_watches=()
 
     add_watch() {
@@ -33,7 +37,7 @@ RULES
       identity="${target}|${permissions}|${key}"
       [[ -n "${seen_watches[$identity]:-}" ]] && return 0
       seen_watches["$identity"]=1
-      printf -- '-w %s -p %s -k %s\n' "$target" "$permissions" "$key" >> "$enhanced_file"
+      printf -- '-w %s -p %s -k %s\n' "$target" "$permissions" "$key" >> "$enhanced_tmp"
     }
 
     add_exec_watch() {
@@ -66,7 +70,6 @@ RULES
     add_watch /etc/sysctl.conf "wa" "linux_security_kernel_config"
     add_watch /etc/sysctl.d "wa" "linux_security_kernel_config"
 
-    # Narrow execution watches avoid a host-wide execve rule and its high event volume.
     add_exec_watch chattr "linux_security_immutable_tool"
     add_exec_watch debugfs "linux_security_rawdisk_tool"
     add_exec_watch getcap "linux_security_capability_tool"
@@ -78,19 +81,39 @@ RULES
     done
     add_exec_watch setenforce "linux_security_mac_policy_tool"
 
-    chmod 0640 "$enhanced_file"
+    chmod 0640 "$enhanced_tmp"
+    install_file_if_changed "$enhanced_tmp" "$enhanced_file" 0640
+    [[ "$WRITE_CHANGED" != true ]] || rules_changed=true
+    rm -f "$enhanced_tmp"
   else
-    log "Enhanced Auditd profile disabled; removing its managed rules file if present"
-    rm -f "$enhanced_file"
+    if [[ -e "$enhanced_file" ]]; then
+      rm -f "$enhanced_file"
+      rules_changed=true
+    fi
+    log "Enhanced Auditd profile disabled"
   fi
 
-  if command -v augenrules >/dev/null 2>&1; then
+  active_rules="$(auditctl -l 2>/dev/null || true)"
+  for expected_key in linux_security_identity linux_security_privilege linux_security_ssh linux_security_cron; do
+    if ! grep -Fq -- "-k $expected_key" <<< "$active_rules"; then
+      rules_changed=true
+    fi
+  done
+  if [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" == "true" ]] &&
+     ! grep -Fq -- "-k linux_security_persistence_bash" <<< "$active_rules"; then
+    rules_changed=true
+  fi
+
+  if [[ "$rules_changed" == true ]]; then
+    log "Loading changed or missing managed Auditd rules"
     augenrules --load || die "augenrules could not load the Linux security audit rules; inspect auditd status and rules."
   else
-    die "augenrules is unavailable; cannot load the persistent Auditd rules."
+    log "Managed Auditd files and representative active keys are unchanged; reload skipped"
   fi
 
   systemctl enable auditd
-  systemctl start auditd || service auditd start
+  if ! systemctl is-active --quiet auditd; then
+    systemctl start auditd || service auditd start
+  fi
   log "Auditd baseline and selected enhanced profile configured"
 }

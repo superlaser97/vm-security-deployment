@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Run on the Wazuh Manager as root. Applies only this project's managed rules and group agent.conf.
+# Repeated runs are safe: unchanged files are not rewritten and the service is not restarted.
 set -Eeuo pipefail
 umask 027
 
@@ -14,11 +15,14 @@ PROFILE_CONFIG="${BASE_DIR}/profiles.conf"
 AGENT_SOURCE="${BASE_DIR}/agent.conf"
 GROUP_DIR="${MANAGER_HOME}/etc/shared/${GROUP_NAME}"
 AGENT_TARGET="${GROUP_DIR}/agent.conf"
-STAMP="$(date +%Y%m%d-%H%M%S)"
+STAMP="$(date +%Y%m%d-%H%M%S)-$$"
 BACKUP_DIR="${MANAGER_HOME}/etc/linux-security-backups/${STAMP}"
+TMP_AGENT=""
 
 log() { printf '[%s] %s\n' "$(date -Is)" "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
+cleanup() { [[ -z "$TMP_AGENT" ]] || rm -f "$TMP_AGENT"; }
+trap cleanup EXIT
 
 [[ $EUID -eq 0 ]] || fail "Run as root."
 [[ -x "${MANAGER_HOME}/bin/verify-agent-conf" ]] || fail "Wazuh Manager tools not found."
@@ -27,7 +31,6 @@ fail() { log "ERROR: $*" >&2; exit 1; }
 [[ -r "$BASE_DIR/validate-rule-ids.py" ]] || fail "Rule ID validator is missing."
 [[ "$GROUP_NAME" =~ ^[A-Za-z0-9_.-]+$ ]] || fail "Invalid agent group name."
 
-# shellcheck disable=SC1090
 source "$PROFILE_CONFIG"
 : "${ENABLE_AUDITD_ENHANCED_PROFILE:=true}"
 : "${ENABLE_YARA_METADATA_PROFILE:=true}"
@@ -46,22 +49,59 @@ for source_file in "${RULE_SOURCES[@]}"; do
   [[ -r "$source_file" ]] || fail "Selected rule profile missing: $source_file"
 done
 
-install -d -o wazuh -g wazuh -m 0750 "$GROUP_DIR" "$RULE_DIR" "$(dirname -- "$BACKUP_DIR")"
+install -d -o wazuh -g wazuh -m 0750 "$GROUP_DIR" "$RULE_DIR"
 python3 "$BASE_DIR/validate-rule-ids.py" "$MANAGER_HOME" "${RULE_SOURCES[@]}" || fail "Incoming Wazuh rules failed validation."
+"${MANAGER_HOME}/bin/verify-agent-conf" -f "$AGENT_SOURCE" || fail "Centralized agent.conf validation failed."
 
-# Back up all managed files before changing anything.
+file_matches() {
+  local source_file="$1" target_file="$2" expected_owner="$3" expected_group="$4" expected_mode="$5"
+  [[ -f "$target_file" ]] || return 1
+  cmp -s "$source_file" "$target_file" || return 1
+  [[ "$(stat -c '%U:%G:%a' "$target_file")" == "${expected_owner}:${expected_group}:${expected_mode#0}" ]]
+}
+
+declare -A DESIRED_RULE_FILES=()
+DESIRED_RULE_FILES["$RULE_DIR/linux_security_rules.xml"]="$RULE_SOURCE"
+if [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" == "true" ]]; then
+  DESIRED_RULE_FILES["$RULE_DIR/linux_security_auditd_enhanced.xml"]="$AUDIT_PROFILE_SOURCE"
+fi
+if [[ "${ENABLE_YARA_METADATA_PROFILE,,}" == "true" ]]; then
+  DESIRED_RULE_FILES["$RULE_DIR/linux_security_yara_enhanced.xml"]="$YARA_PROFILE_SOURCE"
+fi
+
+CHANGES_REQUIRED=false
+for file in "${MANAGED_RULES[@]}"; do
+  target_path="$RULE_DIR/$file"
+  if [[ -n "${DESIRED_RULE_FILES[$target_path]:-}" ]]; then
+    if ! file_matches "${DESIRED_RULE_FILES[$target_path]}" "$target_path" wazuh wazuh 0640; then
+      CHANGES_REQUIRED=true
+    fi
+  elif [[ -e "$target_path" ]]; then
+    CHANGES_REQUIRED=true
+  fi
+done
+if ! file_matches "$AGENT_SOURCE" "$AGENT_TARGET" wazuh wazuh 0640; then
+  CHANGES_REQUIRED=true
+fi
+
+if [[ "$CHANGES_REQUIRED" == false ]]; then
+  "${MANAGER_HOME}/bin/wazuh-analysisd" -t || fail "Existing Wazuh analysis configuration test failed."
+  if systemctl is-active --quiet wazuh-manager; then
+    log "Managed rules and agent.conf already match the repository; no backup or Manager restart needed."
+  else
+    log "Managed files are current but Wazuh Manager is inactive; starting the service."
+    systemctl start wazuh-manager
+    systemctl is-active --quiet wazuh-manager || fail "Wazuh Manager did not become active."
+  fi
+  log "Manager profiles already applied successfully."
+  exit 0
+fi
+
 install -d -o root -g wazuh -m 0750 "$BACKUP_DIR"
 for file in "${MANAGED_RULES[@]}"; do
   [[ ! -f "$RULE_DIR/$file" ]] || cp -a "$RULE_DIR/$file" "$BACKUP_DIR/$file"
 done
 [[ ! -f "$AGENT_TARGET" ]] || cp -a "$AGENT_TARGET" "$BACKUP_DIR/agent.conf"
-
-TMP_AGENT="${GROUP_DIR}/.agent.conf.tmp.${STAMP}"
-install -o wazuh -g wazuh -m 0660 "$AGENT_SOURCE" "$TMP_AGENT"
-if ! "${MANAGER_HOME}/bin/verify-agent-conf" -f "$TMP_AGENT"; then
-  rm -f "$TMP_AGENT"
-  fail "Centralized agent.conf validation failed; no active configuration changed."
-fi
 
 restore_managed_files() {
   local file
@@ -80,38 +120,41 @@ restore_managed_files() {
   chown wazuh:wazuh "$RULE_DIR" "$GROUP_DIR" 2>/dev/null || true
 }
 
-# Install base rules, then enable or remove the two optional rule profiles.
-install -o wazuh -g wazuh -m 0640 "$RULE_SOURCE" "$RULE_DIR/linux_security_rules.xml"
-if [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" == "true" ]]; then
-  install -o wazuh -g wazuh -m 0640 "$AUDIT_PROFILE_SOURCE" "$RULE_DIR/linux_security_auditd_enhanced.xml"
-else
+for target_path in "${!DESIRED_RULE_FILES[@]}"; do
+  source_file="${DESIRED_RULE_FILES[$target_path]}"
+  if ! file_matches "$source_file" "$target_path" wazuh wazuh 0640; then
+    install -o wazuh -g wazuh -m 0640 "$source_file" "$target_path"
+  fi
+done
+if [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" != "true" ]]; then
   rm -f "$RULE_DIR/linux_security_auditd_enhanced.xml"
 fi
-if [[ "${ENABLE_YARA_METADATA_PROFILE,,}" == "true" ]]; then
-  install -o wazuh -g wazuh -m 0640 "$YARA_PROFILE_SOURCE" "$RULE_DIR/linux_security_yara_enhanced.xml"
-else
+if [[ "${ENABLE_YARA_METADATA_PROFILE,,}" != "true" ]]; then
   rm -f "$RULE_DIR/linux_security_yara_enhanced.xml"
+fi
+
+if ! file_matches "$AGENT_SOURCE" "$AGENT_TARGET" wazuh wazuh 0640; then
+  TMP_AGENT="$(mktemp "$GROUP_DIR/.agent.conf.tmp.XXXXXX")"
+  install -o wazuh -g wazuh -m 0640 "$AGENT_SOURCE" "$TMP_AGENT"
+  if ! "${MANAGER_HOME}/bin/verify-agent-conf" -f "$TMP_AGENT"; then
+    restore_managed_files
+    fail "Centralized agent.conf validation failed; managed files restored."
+  fi
+  mv -f "$TMP_AGENT" "$AGENT_TARGET"
+  TMP_AGENT=""
 fi
 
 if ! "${MANAGER_HOME}/bin/wazuh-analysisd" -t; then
   restore_managed_files
-  rm -f "$TMP_AGENT"
   fail "Wazuh analysis configuration test failed; managed files restored from backup."
 fi
 
-mv -f "$TMP_AGENT" "$AGENT_TARGET"
-chown wazuh:wazuh "$RULE_DIR/linux_security_rules.xml" "$AGENT_TARGET"
-chmod 0640 "$RULE_DIR/linux_security_rules.xml" "$AGENT_TARGET"
-[[ ! -f "$RULE_DIR/linux_security_auditd_enhanced.xml" ]] || chown wazuh:wazuh "$RULE_DIR/linux_security_auditd_enhanced.xml"
-[[ ! -f "$RULE_DIR/linux_security_yara_enhanced.xml" ]] || chown wazuh:wazuh "$RULE_DIR/linux_security_yara_enhanced.xml"
-
-log "Profiles selected: Auditd enhanced=${ENABLE_AUDITD_ENHANCED_PROFILE}; YARA metadata=${ENABLE_YARA_METADATA_PROFILE}."
-log "Restarting Wazuh Manager."
+log "Managed configuration changed; restarting Wazuh Manager."
 if ! systemctl restart wazuh-manager || ! systemctl is-active --quiet wazuh-manager; then
   log "ERROR: Wazuh Manager did not become active; restoring the previous managed configuration."
   restore_managed_files
   systemctl restart wazuh-manager || true
-  fail "Manager restart failed. Previous managed configuration was restored; inspect /var/ossec/logs/ossec.log."
+  fail "Manager restart failed. Previous managed configuration was restored; inspect ${MANAGER_HOME}/logs/ossec.log."
 fi
 
 log "Manager profiles and centralized agent.conf applied successfully."

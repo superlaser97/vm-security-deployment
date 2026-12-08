@@ -1,23 +1,38 @@
 configure_clamav() {
-  log "Configuring ClamAV signature updates"
-  mkdir -p /var/log/clamav
-  touch "$CLAMAV_LOG"
-  chmod 0640 "$CLAMAV_LOG"
-  local updater_found=0
-  for unit in clamav-freshclam.service clamav-freshclam.timer freshclam.service; do
-    if systemctl list-unit-files --type=service --type=timer 2>/dev/null | grep -q "^$unit"; then
-      systemctl enable --now "$unit"
-      updater_found=1
+  log "Ensuring ClamAV signature updates are configured"
+  install -d -m 0755 /var/log/clamav
+  if [[ ! -e "$CLAMAV_LOG" ]]; then
+    install -m 0640 /dev/null "$CLAMAV_LOG"
+  elif [[ "$(stat -c '%a' "$CLAMAV_LOG")" != "640" ]]; then
+    chmod 0640 "$CLAMAV_LOG"
+  fi
+
+  local updater_unit="" unit
+  for unit in clamav-freshclam.service freshclam.service clamav-freshclam.timer; do
+    if systemctl cat "$unit" >/dev/null 2>&1; then
+      updater_unit="$unit"
       break
     fi
   done
-  if [[ "$updater_found" -eq 0 ]]; then
-    cat > /etc/cron.d/clamav-freshclam-update <<'CRON'
+
+  if [[ -n "$updater_unit" ]]; then
+    rm -f /etc/cron.d/clamav-freshclam-update
+    systemctl enable "$updater_unit"
+    if ! systemctl is-active --quiet "$updater_unit"; then
+      systemctl start "$updater_unit"
+    fi
+    log "FreshClam updater enabled through $updater_unit"
+  else
+    write_file_if_changed /etc/cron.d/clamav-freshclam-update 0644 <<'CRON'
 SHELL=/bin/bash
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 45 1 * * * root /usr/bin/freshclam >> /var/log/clamav/freshclam-update.log 2>&1
 CRON
-    chmod 0644 /etc/cron.d/clamav-freshclam-update
-    freshclam || log "WARNING: initial freshclam update failed; inspect network/proxy settings"
+    if ! compgen -G '/var/lib/clamav/daily.cvd' >/dev/null && ! compgen -G '/var/lib/clamav/daily.cld' >/dev/null; then
+      log "No ClamAV daily database found; attempting initial FreshClam update"
+      freshclam || log "WARNING: initial freshclam update failed; inspect network/proxy settings"
+    else
+      log "ClamAV database already exists; initial FreshClam update skipped"
+    fi
   fi
 }

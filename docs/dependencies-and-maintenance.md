@@ -9,6 +9,15 @@ The optional install.sh bootstrap downloads a selected GitHub branch, tag or com
 
 ## 1. Dependency model
 
+### Repeat-run behaviour
+
+The installer is intended to be idempotent for the same inputs: it installs only missing OS packages, keeps an installed Wazuh Agent version unless WAZUH_AGENT_VERSION explicitly requests a different one, writes project-managed files only when content or mode differs, avoids reloading Auditd when managed rules are already active, and avoids restarting active services when no configuration changed. It preserves event/operational log contents and stores the selected Manager address under /etc/linux-security/wazuh-manager so a subsequent bootstrap invocation does not prompt again when the repository config still contains its placeholder.
+
+Changing Manager address is a deliberate configuration change. The installer updates the single Wazuh 4.x <client><server><address> field and backs up ossec.conf first. It refuses to rewrite configurations with multiple Manager address blocks, which may represent an intentional failover configuration. If an existing client.keys file is present, changing Manager address does not delete or replace it; re-enrolment must be handled through the normal Wazuh enrollment process.
+
+The Manager-side helper avoids rewriting files or restarting Wazuh Manager when its managed rules and group agent.conf already match the source. A changed Manager configuration still triggers validation, backup, and service restart.
+
+
 The project does not build or vendor the main security products. Endpoint packages are obtained from the operating-system repositories and the official Wazuh package repository. ClamAV obtains malware signatures separately through FreshClam. YARA rules are supplied and reviewed by the operator; the installer does not automatically download a third-party rule pack.
 
 The Wazuh Manager is an existing external service. This repository installs an Agent on endpoints and supplies optional Manager-side configuration and custom rules. It does not install or operate the Manager, Indexer or Dashboard.
@@ -236,7 +245,7 @@ The Manager-side installer backs up the files it manages and checks incoming XML
 | Project Manager rules | Version with this repository; validate unique IDs and parent-rule compatibility on the target Manager. |
 | GitHub Actions | Review action releases; pin each action to a verified full commit SHA for hardened production workflows. |
 
-The deployment script does not automatically upgrade the entire endpoint. Apart from Wazuh's explicit hold/disable behaviour, product packages follow the OS repository update policy. The host's patch-management process must schedule and control updates to ClamAV, Auditd, YARA, Python and supporting utilities.
+The deployment script does not automatically upgrade the entire endpoint. Repeated runs leave an installed Wazuh Agent at its current version unless WAZUH_AGENT_VERSION explicitly requests a different one. Apart from Wazuh's explicit hold/disable behaviour, product packages follow the OS repository update policy. The host's patch-management process must schedule and control updates to ClamAV, Auditd, YARA, Python and supporting utilities.
 
 ### 5.2 Routine maintenance cadence
 

@@ -37,6 +37,14 @@ Run the installer with the Manager address:
 
 You can also run sudo ./deploy.sh without --manager; it prompts when the config still contains the example placeholder. Use --help to see the supported arguments.
 
+## Repeat-safe deployment
+
+The endpoint installer is designed to converge on the configured state when run repeatedly. It checks for missing OS packages rather than reinstalling the full package set, leaves an installed Wazuh Agent version unchanged unless WAZUH_AGENT_VERSION explicitly requests a different version, and only rewrites managed configuration files when their content or mode differs. Auditd rules are reloaded only when managed rules changed or representative managed keys are not active. The Wazuh Agent is restarted only after a package or Manager-address configuration change, or started if it is inactive.
+
+The selected Wazuh Manager/load-balancer address is saved in /etc/linux-security/wazuh-manager and reused on later runs when the repository config still contains its example placeholder. Existing event and operational logs are preserved. The installer does not automatically delete an existing Wazuh client key when changing Manager addresses; re-enrolment to a different Manager must be handled deliberately.
+
+The Manager-side apply script also skips file replacement, backup creation and service restart when its managed rules and selected group's agent.conf already match the repository.
+
 ## Components
 
 - Wazuh Agent – forwards endpoint telemetry to an existing central Wazuh Manager.
@@ -79,7 +87,7 @@ Ensure the linux-servers agent group exists. Copy wazuh-manager/ to the Manager 
 
 Review wazuh-manager/profiles.conf before applying. It controls the centrally installed Auditd and YARA enhanced detection profiles. These Manager-side settings must be aligned with the endpoint profile settings in config/deployment.conf.
 
-The helper backs up existing managed rules and agent.conf, checks incoming rule IDs against installed Wazuh rules, validates agent.conf, runs the Manager analysis configuration test, and restarts the Manager. It installs only this project's base rules and the selected profiles. It does not install SOCFortress's full ruleset or change global decoder exclusions.
+The helper backs up existing managed rules and agent.conf only when a managed file needs changing, checks incoming rule IDs against installed Wazuh rules, validates agent.conf, runs the Manager analysis configuration test, and restarts the Manager only after a change. Re-running it with identical source files is a no-op apart from validation and service health checks. It installs only this project's base rules and the selected profiles. It does not install SOCFortress's full ruleset or change global decoder exclusions.
 
 After installation, run:
 
