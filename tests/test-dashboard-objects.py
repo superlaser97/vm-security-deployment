@@ -23,6 +23,9 @@ assert len(by_id) == len(objects), "Saved-object IDs must be unique within the p
 dashboard = by_id["linux-vm-security-dashboard"]
 assert dashboard["type"] == "dashboard"
 assert dashboard.get("migrationVersion", {}).get("dashboard") == "7.9.3", "Dashboard migration metadata must stay compatible with the documented 7.9.3 import ceiling."
+refresh_interval = dashboard["attributes"].get("refreshInterval")
+assert isinstance(refresh_interval, dict), "Dashboard refreshInterval must be a structured object, not a JSON string."
+assert refresh_interval == {"pause": True, "value": 0}, "Dashboard should open with auto-refresh paused."
 dashboard_query = json.loads(
     dashboard["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"]
 )["query"]["query"]
