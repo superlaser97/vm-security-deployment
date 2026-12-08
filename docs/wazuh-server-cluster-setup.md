@@ -440,18 +440,86 @@ Do not use live malware to validate the pipeline. Use the repository's harmless 
 
 ## 12. Install this repository's custom Wazuh rules on the cluster
 
-Only run the repository's Manager configuration helper on the Wazuh master.
+Only run the repository's Manager configuration helper on the **Wazuh master**. Do not run it on the workers, indexers, dashboard, or endpoint VMs. The commands below assume Ubuntu/Debian and the Wazuh 4.x default installation path (/var/ossec).
 
-1. Ensure the linux-servers agent group exists in Wazuh.
-2. Copy the repository's wazuh-manager directory to the master.
-3. Review wazuh-manager/profiles.conf and ensure its Auditd/YARA profile switches match the endpoint settings in config/deployment.conf.
-4. Run the helper on the master:
+### 12.1 Clone the repository on the master
+
+Install Git if it is not already installed:
+
+~~~~bash
+sudo apt update
+sudo apt install -y git
+~~~~
+
+Clone the repository onto the master:
+
+~~~~bash
+sudo git clone https://github.com/superlaser97/vm-security-deployment.git /opt/vm-security-deployment
+~~~~
+
+If the repository already exists at that location, do not clone it again. Update the existing checkout when appropriate:
+
+~~~~bash
+sudo git -C /opt/vm-security-deployment pull --ff-only
+~~~~
+
+### 12.2 Enter the Manager configuration directory
+
+Change into the repository's `wazuh-manager` directory:
+
+~~~~bash
+cd /opt/vm-security-deployment/wazuh-manager
+~~~~
+
+Run the following commands from this directory. The helper locates its XML rule files, profiles, and validation script relative to its own location.
+
+### 12.3 Ensure the agent group exists
+
+List the Manager's existing agent groups:
+
+~~~~bash
+sudo /var/ossec/bin/agent_groups -l
+~~~~
+
+If `linux-servers` is not listed, create it:
+
+~~~~bash
+sudo /var/ossec/bin/agent_groups -a -g linux-servers -q
+~~~~
+
+Run the list command again and confirm that `linux-servers` is present.
+
+### 12.4 Review the selected detection profiles
+
+Open the Manager profile settings:
+
+~~~~bash
+sudo nano profiles.conf
+~~~~
+
+Ensure `ENABLE_AUDITD_ENHANCED_PROFILE` and `ENABLE_YARA_METADATA_PROFILE` match the corresponding settings in the endpoint's `config/deployment.conf`.
+
+### 12.5 Apply the Manager configuration
+
+From inside `/opt/vm-security-deployment/wazuh-manager`, run:
 
 ~~~~bash
 sudo ./apply-manager-config.sh linux-servers
 ~~~~
 
-The helper installs the project rules under /var/ossec/etc/rules and the shared agent configuration under /var/ossec/etc/shared/linux-servers/agent.conf. Wazuh synchronises user-defined rules and shared agent configuration from the master to the workers. Do not manually install or edit these synchronised files on individual workers.
+The helper installs the project rules under `/var/ossec/etc/rules` and the shared agent configuration under `/var/ossec/etc/shared/linux-servers/agent.conf`. It validates the rule IDs and configuration, backs up managed files if changes are needed, and restarts the local Manager only when the managed files change.
+
+### 12.6 Run the synthetic rule tests
+
+Remain in the same directory and run:
+
+~~~~bash
+sudo ./test-rules.sh
+~~~~
+
+The tests use synthetic events. Confirm the rule IDs reported by `wazuh-logtest` on your actual Manager.
+
+Wazuh synchronises user-defined rules and shared agent configuration from the master to the workers. Do not manually install or edit these synchronised files on individual workers.
 
 After applying an update, verify the worker nodes have received the user-defined rules with:
 
