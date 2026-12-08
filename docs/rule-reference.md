@@ -4,6 +4,8 @@ This page lists the custom Wazuh rules supplied by Linux VM Security Deployment.
 
 Rule IDs are project-local identifiers. Check for conflicts with rules already installed or maintained locally on your Wazuh Manager before deployment; the helper validates incoming IDs against the Manager's installed rules.
 
+JSON detections (ClamAV, YARA, scanner errors and integration tests) are children of Wazuh's built-in JSON parent rule `86600`. The Manager installer verifies that this parent is present before applying the project rules. Auditd detections inherit from Wazuh's built-in Auditd grouping rule `80700`; enhanced YARA rules inherit from the project's base YARA rule `100501`.
+
 ## Base rules
 
 | Rule ID | Alert level | Detection |

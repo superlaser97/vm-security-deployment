@@ -14,6 +14,7 @@ XML_FILES = [
 
 rule_ids: dict[str, Path] = {}
 rule_refs: list[tuple[str, Path]] = []
+rule_elements: dict[str, ET.Element] = []
 
 for xml_file in XML_FILES:
     root = ET.parse(xml_file).getroot()
@@ -28,16 +29,32 @@ for xml_file in XML_FILES:
                 f"Duplicate project rule ID {rule_id}: {rule_ids[rule_id]} and {xml_file}"
             )
         rule_ids[rule_id] = xml_file
+        rule_elements[rule_id] = element
         parent = element.find("if_sid")
         if parent is not None and parent.text:
             rule_refs.append((parent.text.strip(), xml_file))
 
-# 80700 is the Wazuh 4.x native Auditd grouping rule. All other parents
-# referenced by these local rules must be defined by this project.
-allowed_external_parents = {"80700"}
+# Wazuh 4.x built-in Auditd and JSON parent rules.
+allowed_external_parents = {"80700", "86600"}
 for parent_id, source in rule_refs:
     if parent_id not in rule_ids and parent_id not in allowed_external_parents:
         raise SystemExit(f"Rule in {source} references unknown parent rule {parent_id}")
+
+json_rule_parents = {
+    "100500": "^clamav_detection$",
+    "100501": "^yara_detection$",
+    "100502": "^security_scan_error$",
+    "100599": "^security_integration_test$",
+}
+for rule_id, expected_event_type in json_rule_parents.items():
+    rule = rule_elements[rule_id]
+    if rule.findtext("if_sid") != "86600":
+        raise SystemExit(f"JSON rule {rule_id} must inherit from Wazuh JSON parent rule 86600")
+    if rule.find("decoded_as") is not None:
+        raise SystemExit(f"JSON rule {rule_id} must not use decoded_as directly")
+    event_type = rule.find("field")
+    if event_type is None or event_type.attrib.get("name") != "event_type" or (event_type.text or "").strip() != expected_event_type:
+        raise SystemExit(f"JSON rule {rule_id} has an unexpected event_type condition")
 
 print(
     f"PASS: {len(XML_FILES)} Wazuh XML files parsed; "

@@ -1,24 +1,24 @@
 <group name="linux_security,malware,">
   <rule id="100500" level="12">
-    <decoded_as>json</decoded_as>
+    <if_sid>86600</if_sid>
     <field name="event_type">^clamav_detection$</field>
     <description>Linux Security: ClamAV detected malware: $(file) ($(signature)).</description>
     <group>malware,clamav,</group>
   </rule>
   <rule id="100501" level="12">
-    <decoded_as>json</decoded_as>
+    <if_sid>86600</if_sid>
     <field name="event_type">^yara_detection$</field>
     <description>Linux Security: YARA rule $(rule) matched $(file); severity=$(rule_severity), reference=$(rule_reference).</description>
     <group>malware,yara,</group>
   </rule>
   <rule id="100502" level="8">
-    <decoded_as>json</decoded_as>
+    <if_sid>86600</if_sid>
     <field name="event_type">^security_scan_error$</field>
     <description>Linux Security: $(scanner) scan/integration error: $(error).</description>
     <group>linux_security,scan_error,</group>
   </rule>
   <rule id="100599" level="3">
-    <decoded_as>json</decoded_as>
+    <if_sid>86600</if_sid>
     <field name="event_type">^security_integration_test$</field>
     <description>Linux Security: Endpoint-to-Wazuh log collection test event.</description>
     <group>linux_security,integration_test,</group>

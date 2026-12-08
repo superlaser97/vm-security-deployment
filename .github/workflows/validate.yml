@@ -47,3 +47,7 @@ jobs:
 
       - name: Validate Wazuh XML and rule references
         run: python3 tests/test-rule-files.py
+      - name: Validate Manager rule-parent preflight
+        run: python3 tests/test-manager-rule-validation.py
+      - name: Validate Dashboard saved objects
+        run: python3 tests/test-dashboard-objects.py

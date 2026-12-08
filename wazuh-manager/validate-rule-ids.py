@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate local Wazuh XML syntax and ensure incoming rule IDs do not collide."""
+"""Validate local Wazuh XML syntax, rule IDs, and every referenced if_sid parent."""
 from __future__ import annotations
 
 import pathlib
@@ -27,7 +27,11 @@ for directory in (
     if not directory.is_dir():
         continue
     for xml_file in directory.rglob("*.xml"):
-        if directory.name == "rules" and xml_file.name in managed_names and xml_file.parent == (wazuh_home / "etc" / "rules"):
+        if (
+            directory.name == "rules"
+            and xml_file.name in managed_names
+            and xml_file.parent == (wazuh_home / "etc" / "rules")
+        ):
             continue
         try:
             content = xml_file.read_text(encoding="utf-8", errors="replace")
@@ -37,6 +41,7 @@ for directory in (
             existing.setdefault(rule_id, str(xml_file))
 
 incoming: dict[str, str] = {}
+parent_references: list[tuple[str, str]] = []
 for source in source_files:
     try:
         root = ET.parse(source).getroot()
@@ -57,5 +62,18 @@ for source in source_files:
                 f"Rule ID collision {rule_id}: incoming {source}; existing {existing[rule_id]}"
             )
         incoming[rule_id] = str(source)
+        parent = element.find("if_sid")
+        if parent is not None and parent.text:
+            parent_references.append((parent.text.strip(), str(source)))
 
-print(f"PASS: {len(incoming)} incoming rule IDs validated; no syntax errors or installed ID collisions.")
+for parent_id, source in parent_references:
+    if parent_id not in incoming and parent_id not in existing:
+        raise SystemExit(
+            f"Missing parent rule {parent_id} referenced by {source}; "
+            "the parent must exist in the incoming rules or installed Wazuh ruleset."
+        )
+
+print(
+    f"PASS: {len(incoming)} incoming rule IDs validated; "
+    f"{len(parent_references)} parent references resolved; no ID collisions."
+)

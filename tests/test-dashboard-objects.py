@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Validate the importable Linux VM Security Dashboard saved-object package."""
+from __future__ import annotations
+
+import json
+import pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "wazuh-dashboard" / "linux-vm-security-dashboard.ndjson"
+
+objects = []
+for number, line in enumerate(PACKAGE.read_text(encoding="utf-8").splitlines(), start=1):
+    if not line.strip():
+        continue
+    try:
+        objects.append(json.loads(line))
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"Invalid NDJSON on line {number}: {exc}")
+
+by_id = {obj["id"]: obj for obj in objects}
+assert len(by_id) == len(objects), "Saved-object IDs must be unique within the package."
+
+dashboard = by_id["linux-vm-security-dashboard"]
+assert dashboard["type"] == "dashboard"
+dashboard_query = json.loads(
+    dashboard["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"]
+)["query"]["query"]
+assert "rule.groups: linux_security" in dashboard_query
+assert "100599" in dashboard_query and "not" in dashboard_query.lower()
+
+panels = json.loads(dashboard["attributes"]["panelsJSON"])
+assert len(panels) == 4, f"Expected four dashboard panels, found {len(panels)}"
+reference_names = {ref["name"] for ref in dashboard["references"]}
+assert all(panel["panelRefName"] in reference_names for panel in panels)
+
+expected_queries = {
+    "linux-vm-security-malware-search": ("100500", "100501", "110200", "110201", "110202"),
+    "linux-vm-security-audit-search": ("100510", "100511", "100512", "100513", "110100", "110115"),
+    "linux-vm-security-errors-search": ("100502",),
+    "linux-vm-security-recent-search": ("linux_security", "100599"),
+    "linux-vm-security-integration-test-search": ("100599",),
+}
+panel_search_ids = {ref["id"] for ref in dashboard["references"] if ref["type"] == "search"}
+for object_id, tokens in expected_queries.items():
+    saved_search = by_id[object_id]
+    assert saved_search["type"] == "search"
+    refs = saved_search.get("references", [])
+    assert any(ref["type"] == "index-pattern" and ref["id"] == "wazuh-alerts-*" for ref in refs)
+    query = json.loads(
+        saved_search["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"]
+    )["query"]["query"]
+    for token in tokens:
+        assert token in query, f"{object_id} query is missing {token}"
+
+assert "linux-vm-security-integration-test-search" not in panel_search_ids
+assert dashboard["attributes"]["timeFrom"] == "now-24h"
+assert dashboard["attributes"]["timeTo"] == "now"
+
+print(f"PASS: {len(objects)} valid saved objects; four filtered panels and a separate integration-test search.")

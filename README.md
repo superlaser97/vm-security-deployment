@@ -146,9 +146,9 @@ The enhanced Auditd profile does not clear existing Auditd rules and does not en
 
 ## Wazuh Manager integration
 
-This step installs the project's custom rules and shared Agent configuration. Run it on the **Wazuh master only**—not on a worker, indexer, dashboard or endpoint. The commands below assume Ubuntu/Debian and the default Wazuh 4.x path, `/var/ossec`.
+Run these steps on the **Wazuh master only**—not on a worker, indexer, dashboard, or endpoint. The examples assume Ubuntu/Debian and the default Wazuh 4.x installation path (`/var/ossec`).
 
-**1. Install Git and clone the repository on the master**
+**1. Clone the repository on the master**
 
 ```bash
 sudo apt update
@@ -156,7 +156,7 @@ sudo apt install -y git
 sudo git clone https://github.com/superlaser97/vm-security-deployment.git /opt/vm-security-deployment
 ```
 
-If the repository already exists at that path, update it instead of cloning again:
+If the repository is already present, update it instead:
 
 ```bash
 sudo git -C /opt/vm-security-deployment pull --ff-only
@@ -168,41 +168,25 @@ sudo git -C /opt/vm-security-deployment pull --ff-only
 cd /opt/vm-security-deployment/wazuh-manager
 ```
 
-Run the following commands from this directory.
-
-**3. Ensure the `linux-servers` Agent group exists**
-
-```bash
-sudo /var/ossec/bin/agent_groups -l
-```
-
-If `linux-servers` is not listed, create it:
-
-```bash
-sudo /var/ossec/bin/agent_groups -a -g linux-servers -q
-```
-
-**4. Review the Manager-side profile settings**
+**3. Review the selected detection profiles**
 
 ```bash
 sudo nano profiles.conf
 ```
 
-Keep `ENABLE_AUDITD_ENHANCED_PROFILE` and `ENABLE_YARA_METADATA_PROFILE` aligned with the endpoint settings in `config/deployment.conf`.
+Keep the Auditd and YARA profile switches aligned with the endpoint settings in `config/deployment.conf`.
 
-**5. Apply the rules and shared Agent configuration**
+**4. Apply the Manager configuration and run the rule tests**
 
 ```bash
 sudo ./apply-manager-config.sh linux-servers
 ```
 
-**6. Run the synthetic rule tests**
+The helper creates the `linux-servers` group if it does not already exist. It validates rule IDs and every referenced parent rule, validates the shared `agent.conf`, runs `wazuh-analysisd -t`, and executes synthetic `wazuh-logtest` assertions for the expected final rule IDs. If rule assertions fail after managed files have changed, the helper restores the previous managed files instead of declaring the installation successful.
 
-```bash
-sudo ./test-rules.sh
-```
+The JSON rules inherit from Wazuh's built-in JSON parent rule `86600`; Auditd rules inherit from `80700`. The Manager's installed ruleset must contain these parent rules. Wazuh synchronises master-managed rules and shared group configuration to workers; do not manually copy these files to individual workers.
 
-The helper validates the incoming rules and shared configuration, backs up managed files when changes are needed, and restarts the local Manager only when its managed files change. Wazuh synchronises master-managed rules and shared group configuration to workers. Do not manually copy these files to individual workers. For clustered deployments, follow the [cluster guide](docs/wazuh-server-cluster-setup.md) for synchronisation checks and coordinated operational steps.
+After installing the Manager rules, import the [Linux VM Security Dashboard](docs/dashboard-setup.md) to get pre-filtered views of malware detections, Auditd activity, scanner errors and project alerts.
 
 ## Verification and logs
 
@@ -266,6 +250,7 @@ GitHub Actions also checks Python and shell syntax and runs these validation tes
 - [Wazuh server cluster setup](docs/wazuh-server-cluster-setup.md) — distributed indexer, Manager master/workers, dashboard, load balancer, certificates, ports and validation.
 - [Detection profiles](docs/detection-profiles.md) — enhanced Auditd monitoring, YARA metadata, rule behaviour and tuning.
 - [Wazuh rule reference](docs/rule-reference.md) — project rule IDs, descriptions and alert levels.
+- [Dashboard setup](docs/dashboard-setup.md) — import the pre-filtered Linux VM Security dashboard and saved searches.
 - [Dependencies and maintenance](docs/dependencies-and-maintenance.md) — package sources, dependencies, version compatibility, updates, rollback and maintenance.
 
 ## License

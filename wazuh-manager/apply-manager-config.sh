@@ -27,9 +27,19 @@ trap cleanup EXIT
 [[ $EUID -eq 0 ]] || fail "Run as root."
 [[ -x "${MANAGER_HOME}/bin/verify-agent-conf" ]] || fail "Wazuh Manager tools not found."
 [[ -x "${MANAGER_HOME}/bin/wazuh-analysisd" ]] || fail "wazuh-analysisd not found."
+[[ -x "${MANAGER_HOME}/bin/agent_groups" ]] || fail "Wazuh agent_groups utility not found."
+[[ -x "$BASE_DIR/test-rules.sh" ]] || fail "Manager rule test script is missing or not executable."
 [[ -r "$RULE_SOURCE" && -r "$AGENT_SOURCE" && -r "$PROFILE_CONFIG" ]] || fail "Required Manager configuration files are missing."
 [[ -r "$BASE_DIR/validate-rule-ids.py" ]] || fail "Rule ID validator is missing."
 [[ "$GROUP_NAME" =~ ^[A-Za-z0-9_.-]+$ ]] || fail "Invalid agent group name."
+
+GROUP_LIST="$("${MANAGER_HOME}/bin/agent_groups" -l)" || fail "Could not list Wazuh agent groups."
+if ! awk '{$1=$1}; NF {print}' <<< "$GROUP_LIST" | grep -Fxq -- "$GROUP_NAME"; then
+  log "Agent group '$GROUP_NAME' does not exist; creating it."
+  "${MANAGER_HOME}/bin/agent_groups" -a -g "$GROUP_NAME" -q || fail "Could not create agent group '$GROUP_NAME'."
+  GROUP_LIST="$("${MANAGER_HOME}/bin/agent_groups" -l)" || fail "Could not verify Wazuh agent groups."
+  awk '{$1=$1}; NF {print}' <<< "$GROUP_LIST" | grep -Fxq -- "$GROUP_NAME" || fail "Agent group '$GROUP_NAME' was not listed after creation."
+fi
 
 source "$PROFILE_CONFIG"
 : "${ENABLE_AUDITD_ENHANCED_PROFILE:=true}"
@@ -93,7 +103,8 @@ if [[ "$CHANGES_REQUIRED" == false ]]; then
     systemctl start wazuh-manager
     systemctl is-active --quiet wazuh-manager || fail "Wazuh Manager did not become active."
   fi
-  log "Manager profiles already applied successfully."
+  "$BASE_DIR/test-rules.sh" || fail "Manager rule assertions failed; inspect the test output before using these rules."
+  log "Manager profiles and rule assertions passed; no configuration changes were needed."
   exit 0
 fi
 
@@ -149,13 +160,39 @@ if ! "${MANAGER_HOME}/bin/wazuh-analysisd" -t; then
   fail "Wazuh analysis configuration test failed; managed files restored from backup."
 fi
 
-log "Managed configuration changed; restarting Wazuh Manager."
-if ! systemctl restart wazuh-manager || ! systemctl is-active --quiet wazuh-manager; then
-  log "ERROR: Wazuh Manager did not become active; restoring the previous managed configuration."
-  restore_managed_files
-  systemctl restart wazuh-manager || true
-  fail "Manager restart failed. Previous managed configuration was restored; inspect ${MANAGER_HOME}/logs/ossec.log."
+MANAGER_WAS_ACTIVE=false
+if systemctl is-active --quiet wazuh-manager; then
+  MANAGER_WAS_ACTIVE=true
+else
+  log "Wazuh Manager is inactive; starting it to execute the rule assertions."
+  if ! systemctl start wazuh-manager || ! systemctl is-active --quiet wazuh-manager; then
+    restore_managed_files
+    fail "Wazuh Manager could not start with the candidate configuration; managed files restored."
+  fi
 fi
 
-log "Manager profiles and centralized agent.conf applied successfully."
+if ! "$BASE_DIR/test-rules.sh"; then
+  log "ERROR: Manager rule assertions failed; restoring the previous managed configuration."
+  restore_managed_files
+  if [[ "$MANAGER_WAS_ACTIVE" == true ]]; then
+    systemctl restart wazuh-manager || true
+  else
+    systemctl stop wazuh-manager || true
+  fi
+  fail "Manager rule assertions failed. Previous managed configuration was restored."
+fi
+
+if [[ "$MANAGER_WAS_ACTIVE" == true ]]; then
+  log "Managed configuration and rule assertions passed; restarting Wazuh Manager."
+  if ! systemctl restart wazuh-manager || ! systemctl is-active --quiet wazuh-manager; then
+    log "ERROR: Wazuh Manager did not become active; restoring the previous managed configuration."
+    restore_managed_files
+    systemctl restart wazuh-manager || true
+    fail "Manager restart failed. Previous managed configuration was restored; inspect ${MANAGER_HOME}/logs/ossec.log."
+  fi
+else
+  log "Wazuh Manager is running with the validated candidate configuration; an additional restart is unnecessary."
+fi
+
+log "Manager profiles, shared agent.conf, and rule assertions applied successfully."
 log "Backup of previous managed files: $BACKUP_DIR"
