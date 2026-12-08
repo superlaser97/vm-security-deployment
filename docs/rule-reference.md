@@ -1,0 +1,65 @@
+# Wazuh Rule Reference
+
+This page lists the custom Wazuh rules supplied by Linux VM Security Deployment. The Manager helper installs the base rules and whichever optional profiles are enabled in `wazuh-manager/profiles.conf`.
+
+Rule IDs are project-local identifiers. Check for conflicts with rules already installed or maintained locally on your Wazuh Manager before deployment; the helper validates incoming IDs against the Manager's installed rules.
+
+## Base rules
+
+| Rule ID | Alert level | Detection |
+|---:|---:|---|
+| 100500 | 12 | ClamAV detected malware. |
+| 100501 | 12 | YARA rule matched a file. |
+| 100502 | 8 | Scanner or integration error. |
+| 100510 | 8 | Auditd identity/account configuration changed. |
+| 100511 | 10 | Sudo privilege configuration changed. |
+| 100512 | 8 | SSH server configuration changed. |
+| 100513 | 7 | Cron configuration changed. |
+| 100599 | 3 | Synthetic endpoint-to-Wazuh integration test event. |
+
+The Auditd rules use Wazuh's native Auditd decoder and standard grouped Auditd rule `80700`; this project does not install a custom Auditd decoder.
+
+## Optional enhanced Auditd rules
+
+These rules are enabled by `ENABLE_AUDITD_ENHANCED_PROFILE=true` in both endpoint `config/deployment.conf` and Manager `wazuh-manager/profiles.conf`.
+
+| Rule ID | Alert level | Detection |
+|---:|---:|---|
+| 110100 | 10 | Shell startup persistence file changed. |
+| 110101 | 10 | SSH directory or authorised-key material changed. |
+| 110102 | 9 | Systemd unit or service persistence configuration changed. |
+| 110103 | 12 | Dynamic-loader configuration changed. |
+| 110104 | 10 | Audit policy or Auditd configuration changed. |
+| 110105 | 8 | Host firewall configuration changed. |
+| 110106 | 9 | Kernel module or sysctl configuration changed. |
+| 110110 | 10 | `chattr` executed. |
+| 110111 | 10 | `debugfs` executed. |
+| 110112 | 5 | `getcap` executed. |
+| 110113 | 8 | Host firewall management command executed. |
+| 110114 | 9 | Kernel module management command executed. |
+| 110115 | 10 | SELinux enforcement mode command executed. |
+
+These are targeted watches, not a complete activity audit. Some monitored administrative actions are legitimate; tune and investigate alerts in the context of approved change activity. The endpoint profile does not enable system-wide `execve` auditing and does not clear pre-existing Auditd rules.
+
+## Optional YARA metadata rules
+
+These rules are enabled by `ENABLE_YARA_METADATA_PROFILE=true` in both endpoint and Manager profile configuration. They refine the base YARA detection rule (`100501`) using metadata from the matched YARA rule.
+
+| Rule ID | Alert level | YARA metadata severity |
+|---:|---:|---|
+| 110200 | 14 | `critical` |
+| 110201 | 12 | `high` |
+| 110202 | 7 | `medium` or `low` |
+
+The endpoint scanner reads the YARA rule metadata field `severity` (or `risk`). Missing or unrecognised severity is normalised to `high`, avoiding a silent severity downgrade. Metadata can also include description, author, reference and MITRE information.
+
+## Validation
+
+On the Wazuh master, after applying the selected profiles, run:
+
+```bash
+cd /opt/vm-security-deployment/wazuh-manager
+sudo ./test-rules.sh
+```
+
+The tests submit synthetic events to `wazuh-logtest`; they validate rule parsing and matching, not live endpoint delivery. Confirm the actual decoder and matched rule IDs on the target Manager. Do not use live malware to validate the pipeline.
