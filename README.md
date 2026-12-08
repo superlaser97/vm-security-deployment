@@ -1,176 +1,273 @@
 # Linux VM Security Deployment
 
-Modular Linux VM security deployment package for Wazuh Agent, ClamAV, auditd and YARA.
+[![Validate deployment package](https://github.com/superlaser97/vm-security-deployment/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/superlaser97/vm-security-deployment/actions/workflows/validate.yml)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey)
 
-## Quick install on a Linux VM
+A modular deployment package that adds endpoint security monitoring and malware scanning to Linux virtual machines, with telemetry forwarded to an existing Wazuh environment.
 
-The bootstrap installer downloads the repository over HTTPS, extracts it into a temporary directory, and runs the normal deployment script. Logs and verification reports are retained under /var/log/linux-security-deployment.
+> [!IMPORTANT]
+> **This repository does not install the central Wazuh platform.** You must already have a Wazuh Manager (or Manager load balancer) for endpoint reporting. Wazuh Indexer, Dashboard and distributed server-cluster deployment are outside the endpoint installer.
 
-For a one-line installation with a Wazuh Manager/load-balancer address:
+## What it provides
 
-    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh | sudo bash -s -- --manager wazuh-lb.example.internal
+| Component | Purpose |
+|---|---|
+| **Wazuh Agent** | Sends endpoint events and Auditd telemetry to your Wazuh Manager. |
+| **ClamAV + FreshClam** | Performs scheduled malware scans and updates ClamAV signatures. |
+| **Auditd** | Monitors baseline account, privilege, SSH and cron changes, with an optional enhanced activity profile. |
+| **YARA** | Scans configured paths against operator-supplied YARA rules. Optional metadata can enrich detections. |
+| **Event integration** | Writes scanner detections and scan errors as JSON for Wazuh collection. |
 
-Use an IP address in the same option when preferred:
+The package configures a daily scan (default: **02:15 VM local time**), log rotation and post-installation checks. Its deployment scripts are designed to avoid unnecessary package operations, file rewrites and service restarts when the managed configuration is already current.
 
-    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh | sudo bash -s -- --manager 192.0.2.10
+## How the pieces fit together
 
-Omit --manager to be prompted for the address:
+```mermaid
+flowchart LR
+  subgraph EP["Protected Linux VM"]
+    CLAM["ClamAV"]
+    YARA["YARA"]
+    SCAN["Scheduled scan integration"]
+    JSON[("events.json")]
+    AUDIT["Auditd"]
+    AUDITLOG[("audit.log")]
+    AGENT["Wazuh Agent"]
+    CLAM --> SCAN
+    YARA --> SCAN
+    SCAN --> JSON
+    AUDIT --> AUDITLOG
+    JSON --> AGENT
+    AUDITLOG --> AGENT
+  end
 
-    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh | sudo bash
+  RULES["Project rules and shared Agent configuration"] --> MANAGER["Existing Wazuh Manager"]
+  AGENT -->|"Endpoint telemetry"| MANAGER
+  MANAGER --> INDEXER["Wazuh Indexer"]
+  INDEXER --> DASH["Wazuh Dashboard"]
+```
 
-The bootstrap accepts --ref to select a branch, tag, or commit. For repeatable deployments, pin both the bootstrap URL and downloaded source to the same reviewed commit:
+The Manager-side rules and shared Agent configuration are supplied separately in `wazuh-manager/`. In a distributed Wazuh deployment, apply them on the master as described below; do not manually copy synchronised files to workers.
 
-    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/COMMIT_SHA/install.sh | sudo bash -s -- --ref COMMIT_SHA --manager 192.0.2.10
+## Choose your starting point
 
-**Security note:** piping a remote script into a root shell executes downloaded code with full system privileges. Review the installer and the selected repository ref first. Pinning a reviewed commit avoids silently changing to a newer main branch revision.
+| Your task | Start here |
+|---|---|
+| Protect a Linux VM that reports to an existing Wazuh Manager | [Endpoint quick start](#endpoint-quick-start) |
+| Install this project's custom rules and shared Agent configuration | [Wazuh Manager integration](#wazuh-manager-integration) |
+| Build a distributed Wazuh environment | [Wazuh server cluster setup](docs/wazuh-server-cluster-setup.md) |
+| Understand the enhanced Auditd and YARA detections | [Detection profiles](docs/detection-profiles.md) |
+| Review software sources, compatibility and maintenance | [Dependencies and maintenance](docs/dependencies-and-maintenance.md) |
+| See every custom rule ID and alert level | [Wazuh rule reference](docs/rule-reference.md) |
 
-## Manual installation
+## Before you install
 
-Clone the public repository:
+- An existing Wazuh 4.x Manager or load-balancer address that the endpoint can reach.
+- Root or `sudo` access on the Linux endpoint.
+- Git and network access to the required operating-system and Wazuh package repositories, plus ClamAV signature update services.
+- A compatible Wazuh Agent version. A fresh installation uses the available Wazuh 4.x Agent package unless you pin `WAZUH_AGENT_VERSION` in the configuration.
 
-    git clone https://github.com/superlaser97/vm-security-deployment.git
-    cd vm-security-deployment
+The deployment script currently accepts Ubuntu 22.04/24.04, Debian 12/13, Rocky Linux 9, AlmaLinux 9 and RHEL 9. Package availability and repository behaviour can vary; validate the exact OS image and Wazuh version in a disposable VM before wider deployment.
 
-Run the installer with the Manager address:
+## Endpoint quick start
 
-    sudo ./deploy.sh --manager 192.0.2.10
+Run these commands on the **Linux VM you want to protect**.
 
-You can also run sudo ./deploy.sh without --manager; it prompts when the config still contains the example placeholder. Use --help to see the supported arguments.
+**1. Clone the repository**
 
-## Repeat-safe deployment
+```bash
+git clone https://github.com/superlaser97/vm-security-deployment.git
+```
 
-The endpoint installer is designed to converge on the configured state when run repeatedly. It checks for missing OS packages rather than reinstalling the full package set, leaves an installed Wazuh Agent version unchanged unless WAZUH_AGENT_VERSION explicitly requests a different version, and only rewrites managed configuration files when their content or mode differs. Auditd rules are reloaded only when managed rules changed or representative managed keys are not active. The Wazuh Agent is restarted only after a package or Manager-address configuration change, or started if it is inactive.
+**2. Enter the project directory**
 
-The selected Wazuh Manager/load-balancer address is saved in /etc/linux-security/wazuh-manager and reused on later runs when the repository config still contains its example placeholder. Existing event and operational logs are preserved. The installer does not automatically delete an existing Wazuh client key when changing Manager addresses; re-enrolment to a different Manager must be handled deliberately.
+```bash
+cd vm-security-deployment
+```
 
-The Manager-side apply script also skips file replacement, backup creation and service restart when its managed rules and selected group's agent.conf already match the repository.
+**3. Run the deployment**
 
-## Components
+Replace the example address with your Wazuh Manager or load-balancer DNS name/IP:
 
-- Wazuh Agent – forwards endpoint telemetry to an existing central Wazuh Manager.
-- ClamAV – signature-based malware scanning and signature updates.
-- auditd – baseline configuration monitoring plus optional enhanced Linux activity auditing.
-- YARA – scans files against locally supplied trusted YARA rules and can attach rule metadata to detections.
+```bash
+sudo ./deploy.sh --manager <WAZUH_MANAGER_OR_LOAD_BALANCER>
+```
 
-The endpoint integration writes detections and scan/integration errors to /var/log/linux-security/events.json. Clean scan completions remain in the operational log and are not sent as Wazuh alerts.
+The deployment will:
 
-## Before deployment
+1. Install the required packages and Wazuh Agent.
+2. Configure the Agent to report to the supplied Manager address and join the configured group.
+3. Configure ClamAV signature updates and Auditd rules.
+4. Install the YARA scanning integration and create its rule directory.
+5. Configure the daily scan, JSON event log and log rotation.
+6. Run post-installation verification and write a report.
 
-Supply the Wazuh Manager or load-balancer DNS name/IP using --manager, or enter it when prompted. The address is written into the Wazuh Agent package deployment configuration; it can be supplied before the Manager is online, but the Agent will not connect until the server/listener and network path are available. Check the installed Wazuh Manager version and set a compatible WAZUH_AGENT_VERSION where appropriate. Keep any local enrollment password/configuration private.
+You can omit `--manager` when running interactively; the script prompts for the address if the example placeholder is still configured. **Always pass `--manager` for unattended/non-interactive deployment.**
 
-The package targets Ubuntu 22.04/24.04, Debian 12/13, Rocky Linux 9, AlmaLinux 9 and RHEL 9 (best effort; repository requirements vary). Validate each exact image and Wazuh version in disposable VMs before production use. It has not been tested against your live Wazuh Manager or every distribution variant.
+<details>
+<summary><strong>Alternative: bootstrap installation without cloning the repository</strong></summary>
 
-## Endpoint deployment
+The bootstrap downloads the repository archive into a temporary directory and invokes the same deployment script:
 
-Edit config/deployment.conf, then run:
+```bash
+curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh | sudo bash -s -- --manager <WAZUH_MANAGER_OR_LOAD_BALANCER>
+```
 
-    chmod 600 config/deployment.conf
-    chmod +x deploy.sh
-    sudo ./deploy.sh --manager wazuh-lb.example.internal
+The bootstrap also accepts `--ref` to select a branch, tag or commit. For repeatable deployments, pin both the installer URL and downloaded source to the same reviewed commit:
 
-Default scan schedule is 02:15 VM local time. Default scan paths are /home /tmp /var/tmp /opt /usr/local/bin. Add reviewed .yar or .yara files to /opt/linux-security/yara-rules; no third-party YARA signatures are bundled.
+```bash
+curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/<COMMIT_SHA>/install.sh | sudo bash -s -- --ref <COMMIT_SHA> --manager <WAZUH_MANAGER_OR_LOAD_BALANCER>
+```
 
-### Optional endpoint profiles
+> [!WARNING]
+> Piping a remote script into a root shell executes downloaded code with full system privileges. Review the installer and source revision first. Prefer a reviewed, pinned commit for controlled deployments.
 
-The defaults enable both enhancements:
+</details>
 
-- ENABLE_AUDITD_ENHANCED_PROFILE=true adds narrowly scoped audit watches for shell persistence, SSH keys, systemd, dynamic-loader, firewall, audit and kernel-module configuration, plus execution watches for selected high-risk administration tools.
-- ENABLE_YARA_METADATA_PROFILE=true asks YARA to include rule metadata in detection events. Rule metadata can include description, author, reference and severity. Missing or unrecognised severity metadata defaults to high so detections are not silently downgraded.
+## Configuration
 
-Set either value to false in config/deployment.conf to disable that endpoint feature. The Auditd profile writes a separate 60-linux-security-enhanced.rules file and does not clear existing audit rules. It does not enable system-wide execve auditing.
+The main endpoint settings are in `config/deployment.conf`. The command-line `--manager` value takes precedence over `WAZUH_MANAGER` in that file.
 
-## Wazuh server cluster setup
+| Setting | Default | Description |
+|---|---|---|
+| `WAZUH_MANAGER` | Example placeholder | Manager or load-balancer DNS name/IP. |
+| `WAZUH_AGENT_NAME` | Host FQDN | Optional Agent name. |
+| `WAZUH_AGENT_GROUP` | `linux-servers` | Wazuh group for the Agent. Create the group on the Manager first. |
+| `WAZUH_AGENT_VERSION` | Empty | Optional exact Wazuh Agent package version. |
+| `ENABLE_AUDITD_ENHANCED_PROFILE` | `true` | Enables the additional targeted Auditd watches. |
+| `ENABLE_YARA_METADATA_PROFILE` | `true` | Includes YARA rule metadata in detections. |
+| `SCAN_HOUR` / `SCAN_MINUTE` | `2` / `15` | Daily scan time in the VM's local time. |
+| `SCAN_PATHS` | `/home /tmp /var/tmp /opt /usr/local/bin` | Directories included in scheduled scans. |
+| `YARA_RULE_DIR` | `/opt/linux-security/yara-rules` | Directory for locally supplied `.yar`/`.yara` files. |
 
-For a full distributed Wazuh deployment, follow [Wazuh Server Cluster Setup](docs/wazuh-server-cluster-setup.md) before configuring endpoint agents. It covers the indexer cluster, Wazuh server master/workers, dashboard, load balancer, firewall ports, certificates, version alignment, validation, and the point at which to install this repository's custom rules. This repository does not install the Wazuh central components.
+No third-party YARA rule pack is bundled. Add only trusted, reviewed rules to the configured YARA directory. Keep local configuration and any enrollment password private; do not commit credentials or environment-specific values.
 
-## Wazuh Manager central configuration
+The enhanced Auditd profile does not clear existing Auditd rules and does not enable system-wide `execve` auditing. See [Detection profiles](docs/detection-profiles.md) for scope and tuning notes.
 
-Run these steps on the **Wazuh master node only**. Do not run the helper on a worker, indexer, dashboard, or endpoint VM. The examples below assume the Wazuh 4.x installation path (/var/ossec) and an Ubuntu/Debian Manager.
+## Wazuh Manager integration
 
-1. Install Git if it is not already installed:
+This step installs the project's custom rules and shared Agent configuration. Run it on the **Wazuh master only**—not on a worker, indexer, dashboard or endpoint. The commands below assume Ubuntu/Debian and the default Wazuh 4.x path, `/var/ossec`.
 
-       sudo apt update
-       sudo apt install -y git
+**1. Install Git and clone the repository on the master**
 
-2. Clone the repository onto the Wazuh master:
+```bash
+sudo apt update
+sudo apt install -y git
+sudo git clone https://github.com/superlaser97/vm-security-deployment.git /opt/vm-security-deployment
+```
 
-       sudo git clone https://github.com/superlaser97/vm-security-deployment.git /opt/vm-security-deployment
+If the repository already exists at that path, update it instead of cloning again:
 
-   If the repository is already present at that path, do not clone it again. Update the existing checkout when appropriate with:
+```bash
+sudo git -C /opt/vm-security-deployment pull --ff-only
+```
 
-       sudo git -C /opt/vm-security-deployment pull --ff-only
+**2. Enter the Manager configuration directory**
 
-3. Change into the Manager configuration directory:
+```bash
+cd /opt/vm-security-deployment/wazuh-manager
+```
 
-       cd /opt/vm-security-deployment/wazuh-manager
+Run the following commands from this directory.
 
-   Run the remaining commands from this directory. This is important because the helper reads its rule XML files, profiles, and validation script relative to its own location.
+**3. Ensure the `linux-servers` Agent group exists**
 
-4. Check that the `linux-servers` agent group exists:
+```bash
+sudo /var/ossec/bin/agent_groups -l
+```
 
-       sudo /var/ossec/bin/agent_groups -l
+If `linux-servers` is not listed, create it:
 
-   If `linux-servers` is not listed, create it:
+```bash
+sudo /var/ossec/bin/agent_groups -a -g linux-servers -q
+```
 
-       sudo /var/ossec/bin/agent_groups -a -g linux-servers -q
+**4. Review the Manager-side profile settings**
 
-   Run the list command again to confirm the group is present.
+```bash
+sudo nano profiles.conf
+```
 
-5. Review the centrally installed Auditd and YARA profile switches:
+Keep `ENABLE_AUDITD_ENHANCED_PROFILE` and `ENABLE_YARA_METADATA_PROFILE` aligned with the endpoint settings in `config/deployment.conf`.
 
-       sudo nano profiles.conf
+**5. Apply the rules and shared Agent configuration**
 
-   Keep these settings aligned with `ENABLE_AUDITD_ENHANCED_PROFILE` and `ENABLE_YARA_METADATA_PROFILE` in the endpoint's `config/deployment.conf`.
+```bash
+sudo ./apply-manager-config.sh linux-servers
+```
 
-6. Apply the Manager configuration:
+**6. Run the synthetic rule tests**
 
-       sudo ./apply-manager-config.sh linux-servers
+```bash
+sudo ./test-rules.sh
+```
 
-7. Run the synthetic rule tests:
+The helper validates the incoming rules and shared configuration, backs up managed files when changes are needed, and restarts the local Manager only when its managed files change. Wazuh synchronises master-managed rules and shared group configuration to workers. Do not manually copy these files to individual workers. For clustered deployments, follow the [cluster guide](docs/wazuh-server-cluster-setup.md) for synchronisation checks and coordinated operational steps.
 
-       sudo ./test-rules.sh
+## Verification and logs
 
-The helper backs up existing managed rules and `agent.conf` only when a managed file needs changing, checks incoming rule IDs against installed Wazuh rules, validates `agent.conf`, runs the Manager analysis configuration test, and restarts the Manager only after a change. Re-running it with identical source files is a no-op apart from validation and service health checks. It installs only this project's base rules and the selected profiles. It does not install SOCFortress's full ruleset or change global decoder exclusions.
+On an installed endpoint, check the main services:
 
-Wazuh synchronises the master-managed rules and shared group configuration to the workers. Do not manually copy these files to individual workers. The test script uses synthetic events; confirm the rule IDs reported by `wazuh-logtest` on your actual Manager. Review existing FIM/syscheck policy and clustered-manager change procedures before applying.
+```bash
+sudo systemctl status wazuh-agent auditd
+```
 
-## Custom rule IDs
+Useful endpoint files:
 
-| Rule ID | Detection | Level |
-|---:|---|---:|
-| 100500 | ClamAV malware detection | 12 |
-| 100501 | YARA match | 12 |
-| 100502 | Scanner/integration error | 8 |
-| 100510–100513 | Baseline identity, privilege, SSH and cron changes | 7–10 |
-| 100599 | Explicit integration-test event | 3 |
-| 110100–110115 | Optional enhanced Auditd detections | 5–12 |
-| 110200–110202 | Optional YARA metadata severity mapping | 5–14 |
+| Path | Purpose |
+|---|---|
+| `/var/log/linux-security/events.json` | JSON detections and scanner/integration errors collected by Wazuh. |
+| `/var/log/linux-security/scan.log` | Scanner operational log. |
+| `/etc/linux-security/security-scan.json` | Generated scanner configuration. |
+| `/opt/linux-security/yara-rules/` | Locally supplied YARA rules. |
+| `/var/log/linux-security-deployment/` | Bootstrap logs and verification reports when using `install.sh`. |
 
-The optional enhanced IDs are in a separate range from the base rules. The Manager installer checks for conflicts before installation. Rule IDs must still be reviewed against any local rules added after the installer runs.
+A direct `sudo ./deploy.sh` run stores its logs and verification report in the repository's `logs/` directory by default.
 
-## Tests
+For endpoint checks after installation, run from the repository root:
 
-    python3 tests/test-scanner.py
-    python3 tests/test-rule-files.py
-    sudo ./tests/test-endpoint.sh
-    sudo ./tests/test-endpoint.sh --emit-test-event
+```bash
+sudo ./tests/test-endpoint.sh
+```
 
-On the Wazuh Manager:
+To append a harmless synthetic integration event to the endpoint JSON event log:
 
-    sudo ./test-rules.sh
+```bash
+sudo ./tests/test-endpoint.sh --emit-test-event
+```
 
-The offline scanner test uses stub binaries and harmless fixtures; it does not use malware. Synthetic manager events do not prove live endpoint-to-manager delivery.
+The Manager's `test-rules.sh` uses synthetic events to check rule matching. It does not prove that a live endpoint can reach the Manager or that end-to-end event delivery is working.
 
-## External dependencies and maintenance
+## Tests and CI
 
-See [External Dependencies, Integration and Maintenance](docs/dependencies-and-maintenance.md) for the dependency register, official package sources, integration data flow, version compatibility, update/rollback procedures, YARA rule-pack provenance requirements and release checklist. Review it before changing package sources, tool versions, YARA rules or Wazuh Manager rules.
+From the repository root, the offline test suite includes:
 
-## SOCFortress reference
+```bash
+python3 tests/test-scanner.py
+python3 tests/test-rule-files.py
+python3 tests/test-deployment-config.py
+bash tests/test-idempotency.sh
+```
 
-The enhanced Auditd/YARA detection concepts were reviewed against [SOCFortress Wazuh-Rules](https://github.com/socfortress/Wazuh-Rules), particularly its [Auditd](https://github.com/socfortress/Wazuh-Rules/tree/main/Auditd) and [YARA](https://github.com/socfortress/Wazuh-Rules/tree/main/Yara) examples. This project uses a separately maintained, selective implementation that preserves its JSON event pipeline and Wazuh's native Auditd decoders; it does not run the SOCFortress bulk installer or wholesale-copy its rule files. SOCFortress is not affiliated with this project.
+GitHub Actions also checks Python and shell syntax and runs these validation tests on pushes and pull requests. See the [validation workflow](.github/workflows/validate.yml).
 
-## Public repository safety and operations
+## Scope and operational notes
 
-No credentials, private keys or internal network addresses are included in this source tree. The default Manager address is a documentation placeholder. The .gitignore is only a safeguard; review changes before every commit. Do not commit secrets, tokens, certificates, enrollment passwords, logs or environment-specific configuration.
+- This project deploys endpoint components and supplies optional Manager-side rules/shared configuration. It does **not** install Wazuh Manager, Indexer, Dashboard or a load balancer.
+- YARA rules are operator-supplied; no third-party signatures are downloaded automatically.
+- Scans can consume CPU, memory and disk I/O. Tune paths and schedule for the VM workload.
+- Auditd rules are a starter monitoring policy, not a complete compliance profile.
+- Clean scan completions are written to operational logs, not sent as Wazuh alerts. This package does not quarantine files or configure the host firewall.
+- If you change an endpoint's Manager address, an existing `client.keys` file is retained. Re-enrolment to a different Manager must be handled deliberately through your normal Wazuh process.
+- Review local FIM/syscheck policy and test in a non-production VM before fleet-wide deployment.
 
-Daily recursive scanning can consume CPU, memory and disk I/O. Tune paths and schedule for the workload. Audit rules are a starter policy, not a complete compliance profile. The package does not install Wazuh Manager/Indexer/Dashboard, enable a firewall, change SSH access, quarantine detections or emit clean-scan alerts.
+## Documentation
+
+- [Wazuh server cluster setup](docs/wazuh-server-cluster-setup.md) — distributed indexer, Manager master/workers, dashboard, load balancer, certificates, ports and validation.
+- [Detection profiles](docs/detection-profiles.md) — enhanced Auditd monitoring, YARA metadata, rule behaviour and tuning.
+- [Wazuh rule reference](docs/rule-reference.md) — project rule IDs, descriptions and alert levels.
+- [Dependencies and maintenance](docs/dependencies-and-maintenance.md) — package sources, dependencies, version compatibility, updates, rollback and maintenance.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
