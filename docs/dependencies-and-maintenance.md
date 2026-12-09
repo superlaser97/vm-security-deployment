@@ -157,6 +157,8 @@ augenrules --load compiles and loads the rules from /etc/audit/rules.d/. The dep
 
 The Manager reads /var/log/audit/audit.log using Wazuh's native Auditd decoder. Custom rules use the native grouped Auditd parent rule 80700 and the audit.key field. These are Wazuh ruleset integration points: validate them against the exact installed Wazuh Manager version before upgrading Wazuh.
 
+The endpoint profile currently retains the traditional `-w` watch syntax for compatibility with the supported distribution packages. Upstream `auditctl` documentation marks `-w` as deprecated because of performance considerations. A conversion to syscall/path-based rules is deferred until equivalent coverage has been validated against the supported kernel and audit-userspace matrix.
+
 Checks:
 
     systemctl status auditd

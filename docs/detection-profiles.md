@@ -48,6 +48,8 @@ Some administrative actions are legitimate. Validate expected change windows and
 
 The rules use Wazuh's native Auditd decoder fields, including `audit.key`, and the standard grouped Auditd rule as parent (`80700`). No custom Auditd decoder is installed.
 
+The current endpoint rules retain the traditional `-w` watch syntax for compatibility with the tested distribution packages. The upstream `auditctl` documentation marks `-w` as deprecated because of performance concerns. Converting these watches to syscall/path rules is a separate compatibility change and must be tested against the supported kernels and audit-userspace versions before rollout; do not remove the current watches without validating equivalent event coverage.
+
 ## YARA metadata profile
 
 When enabled, the scanner invokes YARA with metadata output enabled and emits these JSON fields on a match:

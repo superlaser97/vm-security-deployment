@@ -74,3 +74,10 @@ assert 'apply-manager-config.sh' in wazuh and 'enrolled_id' in wazuh, (
 )
 
 print("PASS: endpoint/Manager profile wiring, Manager prompt/CLI, bootstrap flow and Wazuh control verification")
+
+assert "every expected active key" in auditd, (
+    "Auditd configuration must verify every managed key after loading"
+)
+assert 'mapfile -t expected_keys' in auditd and 'expected_keys[@]' in auditd, (
+    "Auditd idempotency must account for the full set of configured keys"
+)

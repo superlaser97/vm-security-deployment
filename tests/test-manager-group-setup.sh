@@ -20,9 +20,9 @@ set -Eeuo pipefail
 printf '%s\n' "$*" >> "$CALL_LOG"
 if [[ "$1" == "-s" && "$2" == "-i" ]]; then
   if [[ -f "$AGENT_GROUP_MARKER" ]]; then
-    echo "The agent 'test-agent' with ID '$3' belongs to groups: default, linux-servers"
+    echo "The agent 'test-agent' with ID '$3' has the group: '[u'default', u'linux-servers']'"
   else
-    echo "The agent 'test-agent' with ID '$3' belongs to groups: default"
+    echo "The agent 'test-agent' with ID '$3' has the group: '[u'default']'"
   fi
   exit 0
 fi
