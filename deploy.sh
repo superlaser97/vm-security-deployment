@@ -4,8 +4,8 @@ umask 027
 BASE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_FILE="${BASE_DIR}/config/deployment.conf"
 LOG_DIR="${DEPLOY_LOG_DIR:-${BASE_DIR}/logs}"
-LOG_FILE="${LOG_DIR}/deployment-$(date +%Y%m%d-%H%M%S)-$.log"
-REPORT_FILE="${LOG_DIR}/verification-$(date +%Y%m%d-%H%M%S)-$.txt"
+LOG_FILE="${LOG_DIR}/deployment-$(date +%Y%m%d-%H%M%S)-$$.log"
+REPORT_FILE="${LOG_DIR}/verification-$(date +%Y%m%d-%H%M%S)-$$.txt"
 mkdir -p "$LOG_DIR"
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG_FILE"; }
 die() { log "ERROR: $*"; exit 1; }
