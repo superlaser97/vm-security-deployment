@@ -65,6 +65,9 @@ assert 'chmod 0750 /var/log/linux-security' in events
 assert deploy.index('flock -n 9') < deploy.index('install_base_packages'), (
     "deployment lock must be held before package-manager operations"
 )
+assert deploy.index('install_missing_packages util-linux') < deploy.index('flock -n 9'), (
+    "missing flock prerequisite must be bootstrapped before taking the deployment lock"
+)
 assert '-$$.log' in deploy and '-$$.txt' in deploy, (
     "deployment log/report filenames must include the process ID"
 )

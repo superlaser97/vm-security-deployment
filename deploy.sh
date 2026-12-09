@@ -92,14 +92,28 @@ case "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" in true|false) ;; *) die "ENABLE_AUDI
 case "${ENABLE_YARA_METADATA_PROFILE,,}" in true|false) ;; *) die "ENABLE_YARA_METADATA_PROFILE must be true or false" ;; esac
 command -v systemctl >/dev/null 2>&1 || die "systemd is required"
 command -v curl >/dev/null 2>&1 || die "curl is required"
-command -v flock >/dev/null 2>&1 || die "flock is required; install util-linux before running deployment."
-
-# Acquire the lock before package-manager operations as well as file/service changes.
-exec 9>/run/lock/linux-security-deployment.lock
-flock -n 9 || die "Another Linux VM security deployment is already running."
 
 . "$BASE_DIR/config/modules/common.sh"
 . "$BASE_DIR/config/modules/packages.sh"
+
+log "Starting Linux VM security deployment"
+detect_os
+log "Detected: $PRETTY_NAME ($OS_ID/$OS_VERSION_ID, family=$OS_FAMILY)"
+validate_os
+
+# util-linux is part of the supported package set but may be absent on a minimal
+# image. Install only this lock prerequisite before taking the deployment lock;
+# the OS package manager serialises that bootstrap operation.
+if ! command -v flock >/dev/null 2>&1; then
+  log "flock is missing; installing util-linux before acquiring the deployment lock"
+  install_missing_packages util-linux
+fi
+command -v flock >/dev/null 2>&1 || die "flock is still unavailable after installing util-linux."
+
+# Acquire the lock before the remaining package-manager operations and file changes.
+exec 9>/run/lock/linux-security-deployment.lock
+flock -n 9 || die "Another Linux VM security deployment is already running."
+
 . "$BASE_DIR/config/modules/wazuh.sh"
 . "$BASE_DIR/config/modules/clamav.sh"
 . "$BASE_DIR/config/modules/auditd.sh"
@@ -108,10 +122,6 @@ flock -n 9 || die "Another Linux VM security deployment is already running."
 . "$BASE_DIR/config/modules/scheduler.sh"
 . "$BASE_DIR/config/modules/verify.sh"
 
-log "Starting Linux VM security deployment"
-detect_os
-log "Detected: $PRETTY_NAME ($OS_ID/$OS_VERSION_ID, family=$OS_FAMILY)"
-validate_os
 install_base_packages
 
 write_file_if_changed "$MANAGER_STATE_FILE" 0600 <<< "$WAZUH_MANAGER"
