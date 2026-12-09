@@ -70,6 +70,8 @@ fi
 [[ ${#WAZUH_MANAGER} -le 253 ]] || die "Wazuh Manager address is too long."
 : "${WAZUH_AGENT_NAME:=$(hostname -f 2>/dev/null || hostname)}"
 : "${WAZUH_AGENT_GROUP:=linux-servers}"
+[[ "$WAZUH_AGENT_GROUP" =~ ^[A-Za-z0-9_.-]{1,128}$ && "$WAZUH_AGENT_GROUP" != "." && "$WAZUH_AGENT_GROUP" != ".." ]] ||
+  die "Invalid Wazuh Agent group name. Use 1-128 letters, numbers, dots, underscores or hyphens; '.' and '..' are not allowed."
 : "${WAZUH_AGENT_VERSION:=}"
 : "${ENABLE_AUDITD_ENHANCED_PROFILE:=true}"
 : "${ENABLE_YARA_METADATA_PROFILE:=true}"

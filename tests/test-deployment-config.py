@@ -69,6 +69,9 @@ assert '-$$.log' in deploy and '-$$.txt' in deploy, (
     "deployment log/report filenames must include the process ID"
 )
 assert 'applied during enrollment only' in wazuh
+assert 'Invalid Wazuh Agent group name' in deploy and 'WAZUH_AGENT_GROUP' in deploy, (
+    "endpoint deployment must validate Wazuh group names before Agent installation"
+)
 assert 'apply-manager-config.sh' in wazuh and 'enrolled_id' in wazuh, (
     "existing enrollments must receive actionable group-assignment guidance"
 )
