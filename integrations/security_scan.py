@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import pathlib
 import re
 import socket
@@ -72,18 +73,25 @@ def scan_timeout() -> int:
         return 14400
 
 
-def targets(paths: list[str]) -> list[str]:
+def targets(paths: list[str]) -> tuple[list[str], list[str]]:
     existing: list[str] = []
+    unavailable: list[str] = []
     for entry in paths:
+        if not isinstance(entry, str) or not entry.strip():
+            raise ValueError("Every scan_paths entry must be a non-empty string")
         p = pathlib.Path(entry)
-        if p.exists():
+        accessible = os.access(p, os.R_OK)
+        if p.is_dir():
+            accessible = accessible and os.access(p, os.X_OK)
+        if p.exists() and (p.is_dir() or p.is_file()) and accessible:
             existing.append(str(p))
         else:
-            operational(f"WARNING: scan path does not exist and was skipped: {entry}")
-    return existing
+            unavailable.append(entry)
+            operational(f"WARNING: scan path is missing, unsupported, or unreadable and was skipped: {entry}")
+    return existing, unavailable
 
 
-def clamav_scan(path: str) -> None:
+def clamav_scan(path: str) -> bool:
     try:
         result = run(
             ["clamscan", "--recursive", "--infected", "--no-summary", path],
@@ -95,7 +103,7 @@ def clamav_scan(path: str) -> None:
             path=path, error="ClamAV scan timed out",
         )
         operational(f"ERROR: ClamAV timeout for {path}")
-        return
+        return False
 
     if result.returncode == 1:
         for line in result.stdout.splitlines():
@@ -113,6 +121,8 @@ def clamav_scan(path: str) -> None:
             error=(result.stderr.strip() or result.stdout.strip() or "ClamAV failed"),
         )
         operational(f"ERROR: ClamAV exited {result.returncode} for {path}")
+        return False
+    return True
 
 
 def parse_yara_metadata(raw: str) -> dict[str, str]:
@@ -159,8 +169,9 @@ def severity_from_metadata(metadata: dict[str, str]) -> str:
     return aliases.get(value, "high")
 
 
-def yara_scan(path: str, rules: list[str]) -> None:
+def yara_scan(path: str, rules: list[str]) -> bool:
     metadata_enabled = bool(CFG.get("yara_include_metadata", True))
+    all_ok = True
     for rule_file in rules:
         command = ["yara", "-r"]
         if metadata_enabled:
@@ -174,6 +185,7 @@ def yara_scan(path: str, rules: list[str]) -> None:
                 path=path, rule_file=rule_file, error="YARA scan timed out",
             )
             operational(f"ERROR: YARA timeout for {path} using {rule_file}")
+            all_ok = False
             continue
 
         if result.returncode == 0:
@@ -187,6 +199,7 @@ def yara_scan(path: str, rules: list[str]) -> None:
                         "security_scan_error", "yara", "high", "error",
                         path=path, rule_file=rule_file, error=str(exc),
                     )
+                    all_ok = False
                     continue
                 severity = severity_from_metadata(metadata)
                 emit(
@@ -212,6 +225,8 @@ def yara_scan(path: str, rules: list[str]) -> None:
                 error=(result.stderr.strip() or "YARA failed"),
             )
             operational(f"ERROR: YARA exited {result.returncode} for {path}")
+            all_ok = False
+    return all_ok
 
 
 def main() -> int:
@@ -222,22 +237,45 @@ def main() -> int:
     if not isinstance(configured_paths, list) or not configured_paths:
         raise ValueError("scan_paths must be a non-empty list")
 
-    existing = targets(configured_paths)
+    existing, unavailable = targets(configured_paths)
+    scan_failed = bool(unavailable)
+    if unavailable:
+        no_targets = not existing
+        emit(
+            "security_scan_error",
+            "orchestrator",
+            "high" if no_targets else "medium",
+            "error" if no_targets else "partial",
+            error=(
+                "No configured scan paths were available; no files were scanned"
+                if no_targets
+                else "Scan coverage was incomplete because configured paths were unavailable"
+            ),
+            configured_paths=configured_paths,
+            unavailable_paths=unavailable,
+        )
+    if not existing:
+        operational("ERROR: no configured scan paths were available; no files were scanned")
+        return 1
+
     rules_dir = pathlib.Path(CFG["yara_rule_dir"])
     rules = sorted(str(p) for p in rules_dir.glob("*.yar"))
     rules += sorted(str(p) for p in rules_dir.glob("*.yara"))
     if not rules:
-        emit(
-            "security_scan_error", "yara", "high", "error",
-            error=f"no YARA .yar/.yara rules found in {rules_dir}; YARA scan skipped",
-        )
-        operational(f"ERROR: YARA skipped because no .yar/.yara rules were found in {rules_dir}")
+        # YARA rules are operator-supplied and the directory is empty on a
+        # fresh install. This is an unconfigured optional capability, not a
+        # scanner execution failure; keep it in the operational log only.
+        operational(f"WARNING: no YARA .yar/.yara rules found in {rules_dir}; YARA scan skipped")
 
     for path in existing:
-        clamav_scan(path)
-        if rules:
-            yara_scan(path, rules)
+        if not clamav_scan(path):
+            scan_failed = True
+        if rules and not yara_scan(path, rules):
+            scan_failed = True
 
+    if scan_failed:
+        operational(f"Daily security scan ended with errors or incomplete coverage; scan_id={SCAN_ID}")
+        return 1
     operational(f"Daily security scan completed; scan_id={SCAN_ID}")
     return 0
 

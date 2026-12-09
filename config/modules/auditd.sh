@@ -93,22 +93,30 @@ RULES
     log "Enhanced Auditd profile disabled"
   fi
 
+  local -a managed_rule_files=(/etc/audit/rules.d/50-linux-security.rules)
+  local -a expected_keys=()
+  [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" != "true" ]] || managed_rule_files+=("$enhanced_file")
+  mapfile -t expected_keys < <(
+    awk '{ for (i = 1; i < NF; i++) if ($i == "-k") print $(i + 1) }' "${managed_rule_files[@]}" | sort -u
+  )
+
   active_rules="$(auditctl -l 2>/dev/null || true)"
-  for expected_key in linux_security_identity linux_security_privilege linux_security_ssh linux_security_cron; do
+  for expected_key in "${expected_keys[@]}"; do
     if ! grep -Fq -- "-k $expected_key" <<< "$active_rules"; then
       rules_changed=true
     fi
   done
-  if [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" == "true" ]] &&
-     ! grep -Fq -- "-k linux_security_persistence_bash" <<< "$active_rules"; then
-    rules_changed=true
-  fi
 
   if [[ "$rules_changed" == true ]]; then
     log "Loading changed or missing managed Auditd rules"
     augenrules --load || die "augenrules could not load the Linux security audit rules; inspect auditd status and rules."
+    active_rules="$(auditctl -l 2>/dev/null || true)"
+    for expected_key in "${expected_keys[@]}"; do
+      grep -Fq -- "-k $expected_key" <<< "$active_rules" ||
+        die "Expected managed Auditd key '$expected_key' is not active after augenrules --load."
+    done
   else
-    log "Managed Auditd files and representative active keys are unchanged; reload skipped"
+    log "Managed Auditd files and every expected active key are unchanged; reload skipped"
   fi
 
   systemctl enable auditd

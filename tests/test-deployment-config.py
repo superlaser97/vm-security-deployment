@@ -56,4 +56,21 @@ assert '"${DEPLOY_ARGS[@]}"' in bootstrap, (
     "bootstrap installer must forward deploy options such as --manager"
 )
 
+assert 'SECURITY_EVENT_LOG="/var/log/linux-security/events.json"' in config
+assert 'SECURITY_OPERATIONAL_LOG="/var/log/linux-security/scan.log"' in config
+assert 'SECURITY_EVENT_LOG is fixed at /var/log/linux-security/events.json' in deploy
+assert 'SECURITY_OPERATIONAL_LOG is fixed at /var/log/linux-security/scan.log' in deploy
+assert 'install -d -o root -g wazuh -m 0750 /var/log/linux-security' in events
+assert 'chmod 0750 /var/log/linux-security' in events
+assert deploy.index('flock -n 9') < deploy.index('install_base_packages'), (
+    "deployment lock must be held before package-manager operations"
+)
+assert '-$$.log' in deploy and '-$$.txt' in deploy, (
+    "deployment log/report filenames must include the process ID"
+)
+assert 'applied during enrollment only' in wazuh
+assert 'apply-manager-config.sh' in wazuh and 'enrolled_id' in wazuh, (
+    "existing enrollments must receive actionable group-assignment guidance"
+)
+
 print("PASS: endpoint/Manager profile wiring, Manager prompt/CLI, bootstrap flow and Wazuh control verification")

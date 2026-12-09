@@ -81,10 +81,20 @@ fi
 : "${SECURITY_EVENT_LOG:=/var/log/linux-security/events.json}"
 : "${SECURITY_OPERATIONAL_LOG:=/var/log/linux-security/scan.log}"
 
+[[ "$SECURITY_EVENT_LOG" == "/var/log/linux-security/events.json" ]] ||
+  die "SECURITY_EVENT_LOG is fixed at /var/log/linux-security/events.json because the Manager shared agent.conf collects that exact path."
+[[ "$SECURITY_OPERATIONAL_LOG" == "/var/log/linux-security/scan.log" ]] ||
+  die "SECURITY_OPERATIONAL_LOG is fixed at /var/log/linux-security/scan.log; update the project design before changing it."
+
 case "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" in true|false) ;; *) die "ENABLE_AUDITD_ENHANCED_PROFILE must be true or false" ;; esac
 case "${ENABLE_YARA_METADATA_PROFILE,,}" in true|false) ;; *) die "ENABLE_YARA_METADATA_PROFILE must be true or false" ;; esac
 command -v systemctl >/dev/null 2>&1 || die "systemd is required"
 command -v curl >/dev/null 2>&1 || die "curl is required"
+command -v flock >/dev/null 2>&1 || die "flock is required; install util-linux before running deployment."
+
+# Acquire the lock before package-manager operations as well as file/service changes.
+exec 9>/run/lock/linux-security-deployment.lock
+flock -n 9 || die "Another Linux VM security deployment is already running."
 
 . "$BASE_DIR/config/modules/common.sh"
 . "$BASE_DIR/config/modules/packages.sh"
@@ -102,9 +112,6 @@ log "Detected: $PRETTY_NAME ($OS_ID/$OS_VERSION_ID, family=$OS_FAMILY)"
 validate_os
 install_base_packages
 
-# Prevent overlapping invocations from changing the same managed files.
-exec 9>/run/lock/linux-security-deployment.lock
-flock -n 9 || die "Another Linux VM security deployment is already running."
 write_file_if_changed "$MANAGER_STATE_FILE" 0600 <<< "$WAZUH_MANAGER"
 [[ "$WRITE_CHANGED" != true ]] || log "Saved Wazuh Manager address for subsequent runs."
 install_wazuh_agent

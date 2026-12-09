@@ -24,6 +24,12 @@ verify_deployment() {
       if systemctl is-active --quiet "$svc"; then echo "PASS service: $svc active"; else echo "FAIL service: $svc not active"; fi
     done
     [[ -s "$SECURITY_EVENT_LOG" ]] && echo "PASS event log exists and is non-empty" || echo "INFO event log has no events yet"
+    if [[ "$(stat -c '%U:%G:%a' /var/log/linux-security 2>/dev/null || true)" == "root:wazuh:750" &&
+          "$(stat -c '%U:%G:%a' "$SECURITY_EVENT_LOG" 2>/dev/null || true)" == "root:wazuh:640" ]]; then
+      echo "PASS Wazuh event-log directory and file permissions"
+    else
+      echo "FAIL Wazuh event-log directory/file ownership or permissions are incorrect"
+    fi
     [[ -f /etc/cron.d/linux-security-daily-scan ]] && echo "PASS daily scan cron installed" || echo "FAIL daily scan cron missing"
     if [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" == "true" ]]; then
       [[ -s /etc/audit/rules.d/60-linux-security-enhanced.rules ]] && echo "PASS enhanced Auditd rule file installed" || echo "FAIL enhanced Auditd rule file missing"

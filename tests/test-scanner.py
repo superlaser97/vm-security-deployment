@@ -68,3 +68,75 @@ with tempfile.TemporaryDirectory(prefix="linux-security-test-") as temp:
     assert not any(event["event_type"] == "security_scan_completed" for event in events)
 
     print("PASS: ClamAV and metadata-rich YARA detections emit valid JSON; clean scan completion is not alerted")
+
+
+    # An empty operator-managed YARA directory is a configuration warning, not
+    # a high-severity Wazuh scanner error on every daily run.
+    empty_rules = base / "empty-rules"
+    empty_rules.mkdir()
+    no_rules_event_log = base / "no-rules-events.json"
+    no_rules_operational_log = base / "no-rules-scan.log"
+    no_rules_config = json.loads(config.read_text(encoding="utf-8"))
+    no_rules_config.update({
+        "yara_rule_dir": str(empty_rules),
+        "event_log": str(no_rules_event_log),
+        "operational_log": str(no_rules_operational_log),
+    })
+    config.write_text(json.dumps(no_rules_config), encoding="utf-8")
+    no_rules_run = subprocess.run(
+        ["python3", str(ROOT / "integrations/security_scan.py"), str(config)],
+        env=env, check=False, capture_output=True, text=True,
+    )
+    assert no_rules_run.returncode == 0, no_rules_run.stdout + no_rules_run.stderr
+    no_rules_events = [json.loads(line) for line in no_rules_event_log.read_text().splitlines()]
+    assert any(event["event_type"] == "clamav_detection" for event in no_rules_events)
+    assert not any(event["event_type"] == "security_scan_error" for event in no_rules_events)
+    assert "YARA scan skipped" in no_rules_operational_log.read_text(encoding="utf-8")
+
+    # A missing configured path makes coverage partial: remaining paths are
+    # scanned, an orchestrator event is emitted, and the process exits non-zero.
+    partial_event_log = base / "partial-events.json"
+    partial_operational_log = base / "partial-scan.log"
+    partial_config = json.loads(config.read_text(encoding="utf-8"))
+    partial_config.update({
+        "scan_paths": [str(sample), str(base / "missing-scan-target")],
+        "yara_rule_dir": str(rules),
+        "event_log": str(partial_event_log),
+        "operational_log": str(partial_operational_log),
+    })
+    config.write_text(json.dumps(partial_config), encoding="utf-8")
+    partial_run = subprocess.run(
+        ["python3", str(ROOT / "integrations/security_scan.py"), str(config)],
+        env=env, check=False, capture_output=True, text=True,
+    )
+    assert partial_run.returncode == 1, partial_run.stdout + partial_run.stderr
+    partial_events = [json.loads(line) for line in partial_event_log.read_text().splitlines()]
+    assert any(event["event_type"] == "clamav_detection" for event in partial_events)
+    assert any(event["event_type"] == "yara_detection" for event in partial_events)
+    coverage_events = [
+        event for event in partial_events
+        if event["event_type"] == "security_scan_error" and event["scanner"] == "orchestrator"
+    ]
+    assert len(coverage_events) == 1, partial_events
+    assert coverage_events[0]["result"] == "partial"
+    assert coverage_events[0]["unavailable_paths"] == [str(base / "missing-scan-target")]
+
+    # If every target is unavailable, no scanner is invoked and the run fails.
+    no_targets_event_log = base / "no-targets-events.json"
+    no_targets_config = partial_config | {
+        "scan_paths": [str(base / "missing-entire-tree")],
+        "event_log": str(no_targets_event_log),
+    }
+    config.write_text(json.dumps(no_targets_config), encoding="utf-8")
+    no_targets_run = subprocess.run(
+        ["python3", str(ROOT / "integrations/security_scan.py"), str(config)],
+        env=env, check=False, capture_output=True, text=True,
+    )
+    assert no_targets_run.returncode == 1, no_targets_run.stdout + no_targets_run.stderr
+    no_targets_events = [json.loads(line) for line in no_targets_event_log.read_text().splitlines()]
+    assert len(no_targets_events) == 1
+    assert no_targets_events[0]["event_type"] == "security_scan_error"
+    assert no_targets_events[0]["scanner"] == "orchestrator"
+    assert no_targets_events[0]["result"] == "error"
+
+    print("PASS: missing/partial scan paths fail visibly; empty YARA rules do not generate recurring Wazuh errors.")
