@@ -7,6 +7,7 @@ umask 027
 BASE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 MANAGER_HOME="${WAZUH_HOME:-/var/ossec}"
 GROUP_NAME="${1:-linux-servers}"
+AGENT_ID="${2:-}"
 RULE_DIR="${MANAGER_HOME}/etc/rules"
 RULE_SOURCE="${BASE_DIR}/linux_security_rules.xml"
 AUDIT_PROFILE_SOURCE="${BASE_DIR}/profiles/auditd-enhanced.xml"
@@ -32,7 +33,12 @@ trap cleanup EXIT
 [[ -r "$RULE_SOURCE" && -r "$AGENT_SOURCE" && -r "$PROFILE_CONFIG" ]] || fail "Required Manager configuration files are missing."
 [[ -r "$BASE_DIR/validate-rule-ids.py" ]] || fail "Rule ID validator is missing."
 [[ -r "$BASE_DIR/group-utils.sh" ]] || fail "Wazuh agent-group helper is missing."
-[[ "$GROUP_NAME" =~ ^[A-Za-z0-9_.-]+$ ]] || fail "Invalid agent group name."
+[[ "$GROUP_NAME" =~ ^[A-Za-z0-9_.-]{1,128}$ && "$GROUP_NAME" != "." && "$GROUP_NAME" != ".." ]] ||
+  fail "Invalid Wazuh agent group name. Use 1-128 letters, numbers, dots, underscores or hyphens; '.' and '..' are not allowed."
+if [[ -n "$AGENT_ID" ]]; then
+  [[ "$AGENT_ID" =~ ^[0-9]{3,}$ ]] || fail "Invalid Wazuh agent ID '$AGENT_ID'."
+fi
+[[ "$#" -le 2 ]] || fail "Usage: $0 [GROUP_NAME] [EXISTING_AGENT_ID]"
 
 # Wazuh formats group listings as "<group-name> (<agent-count>)".
 # Use the shared helper to recognise this format and handle "already exists" safely.
@@ -102,6 +108,10 @@ if [[ "$CHANGES_REQUIRED" == false ]]; then
     systemctl is-active --quiet wazuh-manager || fail "Wazuh Manager did not become active."
   fi
   "$BASE_DIR/test-rules.sh" || fail "Manager rule assertions failed; inspect the test output before using these rules."
+  if [[ -n "$AGENT_ID" ]]; then
+    wazuh_assign_agent_to_group "${MANAGER_HOME}/bin/agent_groups" "$AGENT_ID" "$GROUP_NAME" ||
+      fail "Manager configuration is valid, but Agent '$AGENT_ID' could not be assigned to group '$GROUP_NAME'."
+  fi
   log "Manager profiles and rule assertions passed; no configuration changes were needed."
   exit 0
 fi
@@ -190,6 +200,11 @@ if [[ "$MANAGER_WAS_ACTIVE" == true ]]; then
   fi
 else
   log "Wazuh Manager is running with the validated candidate configuration; an additional restart is unnecessary."
+fi
+
+if [[ -n "$AGENT_ID" ]]; then
+  wazuh_assign_agent_to_group "${MANAGER_HOME}/bin/agent_groups" "$AGENT_ID" "$GROUP_NAME" ||
+    fail "Manager configuration was applied, but Agent '$AGENT_ID' could not be assigned to group '$GROUP_NAME'."
 fi
 
 log "Manager profiles, shared agent.conf, and rule assertions applied successfully."

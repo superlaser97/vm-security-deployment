@@ -96,7 +96,7 @@ sudo ./deploy.sh --manager <WAZUH_MANAGER_OR_LOAD_BALANCER>
 The deployment will:
 
 1. Install the required packages and Wazuh Agent.
-2. Configure the Agent to report to the supplied Manager address and join the configured group.
+2. Configure the Agent to report to the supplied Manager address and join the configured group during enrollment. Existing Agents require a Manager-side group assignment.
 3. Configure ClamAV signature updates and Auditd rules.
 4. Install the YARA scanning integration and create its rule directory.
 5. Configure the daily scan, JSON event log and log rotation.
@@ -132,7 +132,7 @@ The main endpoint settings are in `config/deployment.conf`. The command-line `--
 |---|---|---|
 | `WAZUH_MANAGER` | Example placeholder | Manager or load-balancer DNS name/IP. |
 | `WAZUH_AGENT_NAME` | Host FQDN | Optional Agent name. |
-| `WAZUH_AGENT_GROUP` | `linux-servers` | Wazuh group for the Agent. Create the group on the Manager first. |
+| `WAZUH_AGENT_GROUP` | `linux-servers` | Wazuh group assigned during enrollment. Existing Agents must be added from the Manager. |
 | `WAZUH_AGENT_VERSION` | Empty | Optional exact Wazuh Agent package version. |
 | `ENABLE_AUDITD_ENHANCED_PROFILE` | `true` | Enables the additional targeted Auditd watches. |
 | `ENABLE_YARA_METADATA_PROFILE` | `true` | Includes YARA rule metadata in detections. |
@@ -183,6 +183,14 @@ sudo ./apply-manager-config.sh linux-servers
 ```
 
 The helper creates the `linux-servers` group if it does not already exist. It validates rule IDs and every referenced parent rule, validates the shared `agent.conf`, runs `wazuh-analysisd -t`, and executes synthetic `wazuh-logtest` assertions for the expected final rule IDs. If rule assertions fail after managed files have changed, the helper restores the previous managed files instead of declaring the installation successful.
+
+For an already-enrolled Agent, pass its ID as the optional second argument to add it to the group without removing its other group memberships:
+
+```bash
+sudo ./apply-manager-config.sh linux-servers 001
+```
+
+Get the Agent ID from `/var/ossec/bin/agent_groups -l -g linux-servers` or `/var/ossec/bin/manage_agents -l`. The endpoint installer reports when an existing enrollment prevents the configured group/name from being applied automatically. Changing an existing Agent's name requires the approved Wazuh re-enrollment process.
 
 The JSON rules inherit from Wazuh's built-in JSON parent rule `86600`; Auditd rules inherit from `80700`. The Manager's installed ruleset must contain these parent rules. Wazuh synchronises master-managed rules and shared group configuration to workers; do not manually copy these files to individual workers.
 
@@ -241,7 +249,8 @@ GitHub Actions also checks Python and shell syntax and runs these validation tes
 - YARA rules are operator-supplied; no third-party signatures are downloaded automatically.
 - Scans can consume CPU, memory and disk I/O. Tune paths and schedule for the VM workload.
 - Auditd rules are a starter monitoring policy, not a complete compliance profile.
-- Clean scan completions are written to operational logs, not sent as Wazuh alerts. This package does not quarantine files or configure the host firewall.
+- Clean scan completions are written to operational logs, not sent as Wazuh alerts. An empty operator-managed YARA rules directory is logged as a warning, not raised as a recurring Wazuh incident. A missing configured scan path produces a scanner coverage error and a non-zero scan exit status.
+- The JSON event log is fixed at `/var/log/linux-security/events.json` to match the Manager shared configuration. Its directory is owned by `root:wazuh` with group traversal enabled, while the event file remains mode `0640`.
 - If you change an endpoint's Manager address, an existing `client.keys` file is retained. Re-enrolment to a different Manager must be handled deliberately through your normal Wazuh process.
 - Review local FIM/syscheck policy and test in a non-production VM before fleet-wide deployment.
 

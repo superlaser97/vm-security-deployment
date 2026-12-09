@@ -171,6 +171,17 @@ REPO
     fi
   fi
 
+  if [[ "$package_present" == true && -s /var/ossec/etc/client.keys ]]; then
+    local enrolled_id enrolled_name
+    read -r enrolled_id enrolled_name < <(awk 'NF >= 2 { print $1, $2; exit }' /var/ossec/etc/client.keys)
+    if [[ -n "$enrolled_id" ]]; then
+      log "NOTICE: Existing Wazuh enrollment detected (ID=$enrolled_id, name=$enrolled_name). WAZUH_AGENT_GROUP is applied during enrollment only; add this Agent to the desired group on the Manager with: ./apply-manager-config.sh '$WAZUH_AGENT_GROUP' '$enrolled_id'"
+      if [[ -n "$WAZUH_AGENT_NAME" && "$enrolled_name" != "$WAZUH_AGENT_NAME" ]]; then
+        log "WARNING: Requested Agent name '$WAZUH_AGENT_NAME' differs from enrolled name '$enrolled_name'. This deployment will not rename or re-enrol an existing Agent; handle any rename through the approved Wazuh re-enrollment process."
+      fi
+    fi
+  fi
+
   configure_agent_manager_address
   systemctl enable wazuh-agent
   if [[ "$package_changed" == true || "$AGENT_CONFIG_CHANGED" == true ]]; then

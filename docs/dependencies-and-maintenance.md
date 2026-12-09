@@ -1,6 +1,6 @@
 # External Dependencies, Integration and Maintenance
 
-**Review date:** 2026-12-02  
+**Review date:** 2026-12-09  
 **Applies to:** the public main branch of this repository.
 
 This guide identifies the external software, package repositories, signature/rule sources and CI actions used by the project. It explains how each dependency integrates, who maintains it, how to update it safely and how to validate changes. It complements the root README.
@@ -14,6 +14,8 @@ The optional install.sh bootstrap downloads a selected GitHub branch, tag or com
 The installer is intended to be idempotent for the same inputs: it installs only missing OS packages, keeps an installed Wazuh Agent version unless WAZUH_AGENT_VERSION explicitly requests a different one, writes project-managed files only when content or mode differs, avoids reloading Auditd when managed rules are already active, and avoids restarting active services when no configuration changed. It preserves event/operational log contents and stores the selected Manager address under /etc/linux-security/wazuh-manager so a subsequent bootstrap invocation does not prompt again when the repository config still contains its placeholder.
 
 Changing Manager address is a deliberate configuration change. The installer updates the single Wazuh 4.x <client><server><address> field and backs up ossec.conf first. It refuses to rewrite configurations with multiple Manager address blocks, which may represent an intentional failover configuration. If an existing client.keys file is present, changing Manager address does not delete or replace it; re-enrolment must be handled through the normal Wazuh enrollment process.
+
+Agent name and group are enrollment attributes. Re-running the endpoint installer on an already-enrolled Agent does not silently rename it or change its Manager-side group. The installer reports the current enrollment identity and gives the Manager-side command to add the Agent to the configured group. That operation adds the requested group and preserves other group memberships; use Wazuh's supported re-enrollment process for a name change.
 
 The Manager-side helper avoids rewriting files or restarting Wazuh Manager when its managed rules and group agent.conf already match the source. A changed Manager configuration still triggers validation, backup, and service restart.
 
@@ -218,8 +220,10 @@ The shell installer requires Bash, systemd, curl and standard OS utilities. The 
 1. **Package installation:** the endpoint obtains the Agent, ClamAV, Auditd, YARA, Python and supporting utilities from configured package repositories.
 2. **Endpoint telemetry:** Auditd writes native audit records to /var/log/audit/audit.log; Wazuh Agent reads that file using the Manager's shared agent.conf.
 3. **Scheduled scanning:** cron invokes /opt/linux-security/bin/daily-scan.sh; the wrapper uses flock to avoid overlapping runs.
-4. **Detection events:** ClamAV/YARA detections and scanner errors are appended as JSON Lines to /var/log/linux-security/events.json. Clean scan completion is kept in the operational log and is not emitted as an alert event.
+4. **Detection events:** ClamAV/YARA detections and scanner errors are appended as JSON Lines to /var/log/linux-security/events.json. Clean scan completion is kept in the operational log and is not emitted as an alert event. An empty operator-managed YARA rules directory is recorded as an operational warning rather than a recurring Wazuh incident. Missing scan paths emit an orchestrator error (or partial-coverage event), and the scan process exits non-zero even when other available paths were scanned.
 5. **Central analysis:** Wazuh Agent forwards both sources. The Manager applies base project rules and optional profile XML files. Enhanced Auditd rules rely on matching endpoint Audit keys; enhanced YARA rules rely on metadata emitted by the endpoint scanner.
+
+The event log location is intentionally fixed at /var/log/linux-security/events.json because the Manager shared agent.conf subscribes to that exact path. The containing directory is root:wazuh mode 0750, and the event file is root:wazuh mode 0640 so the Agent log collector can traverse and read it. Do not change the path on an endpoint without changing and validating the corresponding Manager shared configuration and logrotate policy.
 
 The endpoint switches are in config/deployment.conf:
 

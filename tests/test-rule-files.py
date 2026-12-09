@@ -16,6 +16,11 @@ rule_ids: dict[str, Path] = {}
 rule_refs: list[tuple[str, Path]] = []
 rule_elements: dict[str, ET.Element] = {}
 
+base_rules_root = ET.parse(MANAGER / "linux_security_rules.xml").getroot()
+root_groups = {item for item in base_rules_root.attrib.get("name", "").split(",") if item}
+if "linux_security" not in root_groups or "malware" in root_groups:
+    raise SystemExit("Base rules must inherit linux_security but must not classify every child as malware")
+
 for xml_file in XML_FILES:
     root = ET.parse(xml_file).getroot()
     for element in root.iter():

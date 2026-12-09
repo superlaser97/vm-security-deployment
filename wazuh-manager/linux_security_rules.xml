@@ -1,4 +1,4 @@
-<group name="linux_security,malware,">
+<group name="linux_security,">
   <rule id="100500" level="12">
     <if_sid>86600</if_sid>
     <field name="event_type">^clamav_detection$</field>

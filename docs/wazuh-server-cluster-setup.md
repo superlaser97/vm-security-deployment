@@ -509,6 +509,14 @@ sudo ./apply-manager-config.sh linux-servers
 
 The helper installs the project rules under `/var/ossec/etc/rules` and the shared agent configuration under `/var/ossec/etc/shared/linux-servers/agent.conf`. It validates the rule IDs and configuration, backs up managed files if changes are needed, and restarts the local Manager only when the managed files change.
 
+For an already-enrolled Agent, pass its ID as the second argument to add it to this group while preserving its existing group memberships:
+
+~~~~bash
+sudo ./apply-manager-config.sh linux-servers 001
+~~~~
+
+The endpoint installer cannot change a Manager-side group assignment itself. Agent name changes require the approved re-enrollment process.
+
 ### 12.6 Run the synthetic rule tests
 
 Remain in the same directory and run:
