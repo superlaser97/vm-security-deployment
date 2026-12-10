@@ -60,6 +60,12 @@ The Manager-side rules and shared Agent configuration are supplied separately in
 | Review software sources, compatibility and maintenance | [Dependencies and maintenance](docs/dependencies-and-maintenance.md) |
 | See every custom rule ID and alert level | [Wazuh rule reference](docs/rule-reference.md) |
 
+## Windows endpoint implementation
+
+A separate Windows implementation is under development in the feature/windows-native-defender branch. It uses Microsoft Defender Antivirus, Windows Security Auditing/Event Logs, Wazuh Syscollector and Wazuh FIM. ClamAV and Sysmon are not installed by default.
+
+See windows/README.md for the current implementation.
+
 ## Before you install
 
 - An existing Wazuh 4.x Manager or load-balancer address that the endpoint can reach.
