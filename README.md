@@ -194,7 +194,7 @@ Get the Agent ID from `/var/ossec/bin/agent_groups -l -g linux-servers` or `/var
 
 The JSON rules inherit from Wazuh's built-in JSON parent rule `86600`; Auditd rules inherit from `80700`. The Manager's installed ruleset must contain these parent rules. Wazuh synchronises master-managed rules and shared group configuration to workers; do not manually copy these files to individual workers.
 
-After installing the Manager rules, import the [Linux VM Security Dashboard](docs/dashboard-setup.md) to get pre-filtered views of malware detections, Auditd activity, scanner errors and project alerts.
+After installing the Manager rules, import the [Linux VM Security Dashboard](docs/dashboard-setup.md) to get alert KPI cards, charts, endpoint/rule breakdowns and a recent-alert table under **Explore → Dashboards**.
 
 ## Verification and logs
 
