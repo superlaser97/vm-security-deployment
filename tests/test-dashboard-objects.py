@@ -39,6 +39,8 @@ assert "rule.groups: linux_security" in dashboard_query and "not rule.id: 100599
 
 panels = json.loads(dashboard["attributes"]["panelsJSON"])
 assert len(panels) == 11
+assert [panels[i]["gridData"]["x"] for i in range(4)] == [0, 12, 24, 36], "The four KPI cards must occupy separate positions across the first row."
+assert all(panels[i]["gridData"]["y"] == 0 for i in range(4)), "All four KPI cards must share the first row."
 assert all(panel.get("version") == "7.9.3" for panel in panels)
 references = {ref["name"]: ref for ref in dashboard["references"]}
 assert all(panel["panelRefName"] in references for panel in panels)
