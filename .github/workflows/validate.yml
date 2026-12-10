@@ -57,3 +57,5 @@ jobs:
 
       - name: Validate Dashboard saved objects
         run: python3 tests/test-dashboard-objects.py
+      - name: Validate Windows-native package
+        run: python3 tests/test-windows-package.py
