@@ -116,6 +116,7 @@ In Wazuh, check that the endpoint is connected and assigned to the expected grou
 
 Start with the quick-start steps above. The other documents are optional references for administrators:
 
+- [Wazuh Manager setup](wazuh-manager/README.md) — the one-command Manager configuration and options.
 - [Dashboard setup](docs/dashboard-setup.md) — import and use the Linux security dashboard.
 - [Windows endpoint guide](windows/README.md) — Windows-specific checks and options.
 - [Detection profiles](docs/detection-profiles.md) — what the Linux monitoring rules watch.
