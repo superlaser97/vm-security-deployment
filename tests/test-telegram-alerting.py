@@ -103,15 +103,15 @@ class TelegramAlertingConfigTests(unittest.TestCase):
     def test_prompt_reads_from_inherited_terminal_stdin(self) -> None:
         fake_stdin = io.StringIO("\n")
         fake_stdin.isatty = lambda: True
-        fake_stderr = io.StringIO()
+        fake_stdout = io.StringIO()
         with patch.object(MODULE.sys, "stdin", fake_stdin):
-            with patch.object(MODULE.sys, "stderr", fake_stderr):
+            with patch.object(MODULE.sys, "stdout", fake_stdout):
                 self.assertEqual(
                     MODULE.tty_input("Wazuh Indexer HTTPS URL", "https://localhost:9200"),
                     "https://localhost:9200",
                 )
         self.assertEqual(
-            fake_stderr.getvalue(),
+            fake_stdout.getvalue(),
             "Wazuh Indexer HTTPS URL [https://localhost:9200]: ",
         )
 
