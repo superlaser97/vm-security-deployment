@@ -4,6 +4,7 @@ set -Eeuo pipefail
 umask 027
 REPOSITORY="superlaser97/vm-security-deployment"
 REPOSITORY_REF="main"
+SETUP_ARGS=()
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
 usage() {
@@ -31,7 +32,7 @@ while (($#)); do
       shift 2
       ;;
     --ref=*)
-      REPOSITORY_REF="$(printf '%s' "$1" | sed 's/^--ref=//')"
+      REPOSITORY_REF="${1#*=}"
       shift
       ;;
     -h|--help)
@@ -39,7 +40,8 @@ while (($#)); do
       exit 0
       ;;
     *)
-      break
+      SETUP_ARGS+=("$1")
+      shift
       ;;
   esac
 done
@@ -59,4 +61,4 @@ log "Downloading $REPOSITORY at ref $REPOSITORY_REF"
 curl -fL --retry 3 --proto '=https' --tlsv1.2 --silent --show-error "$ARCHIVE_URL" -o "$ARCHIVE"
 tar -xzf "$ARCHIVE" -C "$SOURCE_DIR" --strip-components=1 --no-same-owner --no-same-permissions
 [[ -r "$SOURCE_DIR/wazuh-manager/setup.sh" ]] || fail "Downloaded source does not contain the Manager setup script."
-bash "$SOURCE_DIR/wazuh-manager/setup.sh" "$@"
+bash "$SOURCE_DIR/wazuh-manager/setup.sh" "${SETUP_ARGS[@]}"
