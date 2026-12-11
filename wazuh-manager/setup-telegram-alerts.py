@@ -150,7 +150,7 @@ def tty_input(prompt: str, default: str = "") -> str:
             with open("/dev/tty", "r+", encoding="utf-8") as tty:
                 tty.write(prompt_text)
                 tty.flush()
-                value = tty.readline().rstrip("\\r\\n")
+                value = tty.readline().rstrip("\r\n")
     except OSError as exc:
         reason = getattr(exc, "strerror", None) or str(exc)
         raise SetupError(
