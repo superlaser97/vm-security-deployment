@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Offline scanner integration test using stub binaries; no malware is used."""
+import hashlib
 import json
 import os
 import pathlib
@@ -64,6 +65,14 @@ with tempfile.TemporaryDirectory(prefix="linux-security-test-") as temp:
     assert by_type["yara_detection"]["rule_severity"] == "critical"
     assert by_type["yara_detection"]["rule_description"] == "synthetic test"
     assert by_type["yara_detection"]["rule_author"] == "unit-test"
+    expected_sha256 = hashlib.sha256(sample.read_bytes()).hexdigest()
+    assert by_type["clamav_detection"]["file_sha256"] == expected_sha256
+    assert by_type["clamav_detection"]["file_size_bytes"] == sample.stat().st_size
+    assert by_type["clamav_detection"]["file_owner"]
+    assert by_type["clamav_detection"]["file_group"]
+    assert by_type["clamav_detection"]["file_mode"]
+    assert by_type["clamav_detection"]["file_hash_status"] == "computed"
+    assert by_type["yara_detection"]["file_sha256"] == expected_sha256
     assert all("timestamp" in event and "hostname" in event for event in events)
     assert not any(event["event_type"] == "security_scan_completed" for event in events)
 
