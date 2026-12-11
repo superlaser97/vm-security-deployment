@@ -43,7 +43,7 @@ while (($#)); do
     --skip-linux) DO_LINUX=false; shift ;;
     --skip-windows) DO_WINDOWS=false; shift ;;
     --telegram) DO_TELEGRAM=true; shift ;;
-    -h, --help) usage; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
     *) fail "Unknown option: $1" ;;
   esac
 done
