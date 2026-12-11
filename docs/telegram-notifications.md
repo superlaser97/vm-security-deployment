@@ -11,13 +11,13 @@ Run on the Wazuh Manager master as root:
 The normal Manager group and rule setup runs first. The Telegram step then prompts for:
 
 - **Indexer HTTPS URL:** the OpenSearch/Wazuh Indexer API endpoint, usually port 9200. Use a host name or IP address covered by the Indexer certificate.
-- **Indexer username/password:** an account permitted to manage Notifications channels and Alerting monitors and read wazuh-alerts-*. Password input is hidden.
+- **Indexer username/password:** an account permitted to manage Notifications channels and Alerting monitors and read wazuh-alerts-*. The password is entered visibly in the terminal during this setup.
 - **CA certificate:** path to the CA certificate that signed the Indexer HTTPS certificate. The default is /etc/wazuh-indexer/certs/root-ca.pem when present. Leave blank only when the certificate chains to a CA trusted by the system. TLS verification is not disabled.
 - **Telegram bot token:** create a bot with @BotFather. Token input is hidden.
 - **Chat ID:** numeric Telegram user or group chat ID. Add the bot to a group and send a message in the group before retrieving its ID.
 - **Topic/thread ID:** optional Telegram forum topic ID; leave blank for the general group chat.
 
-The script sends a test message before creating OpenSearch resources. Since manager-install.sh is normally run through a pipe, prompts use the controlling terminal (/dev/tty). If your SSH client does not allocate a PTY, download the bootstrap to a file and execute it so stdin remains attached to the terminal:
+The script sends a test message before creating OpenSearch resources. Since manager-install.sh is normally run through a pipe, the setup script explicitly attaches its standard input to the controlling terminal (/dev/tty). The Indexer password is entered visibly so the installer can use the same direct terminal-input path. If your SSH client does not allocate a PTY, download the bootstrap to a file and execute it so stdin remains attached to the terminal:
 
     curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh -o /tmp/manager-install.sh
     sudo bash /tmp/manager-install.sh --telegram
