@@ -25,6 +25,8 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         telegram_block = source[telegram_start:]
         self.assertIn("[[ -r /dev/tty ]]", telegram_block)
         self.assertIn("exec </dev/tty", telegram_block)
+        self.assertIn('prompt_tty INDEXER_URL "Wazuh Indexer HTTPS URL (DNS name/IP must match certificate SAN)"', telegram_block)
+        self.assertNotIn('"https://localhost:9200"', telegram_block)
         self.assertLess(
             telegram_block.index("exec </dev/tty"),
             telegram_block.index('prompt_tty INDEXER_URL'),
