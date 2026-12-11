@@ -38,3 +38,10 @@ The threshold is Wazuh rule level, not CVSS severity. The repository's base Clam
 - The script verifies Indexer TLS certificates and does not offer an insecure certificate-verification bypass.
 - This configures the Indexer-side Notifications and Alerting plugins. It does not modify endpoint agents or Wazuh Manager rules.
 - If a monitor with the managed name already exists but points to a different notification destination or chat/topic, setup stops rather than overwriting it. Review or remove it manually before rerunning.
+
+
+### Older self-signed CA certificates
+
+Python 3.13 and later enable OpenSSL strict X.509 validation by default. Older private CA certificates that omit the CA `keyUsage` extension can therefore be rejected even when supplied explicitly as a trusted CA. The installer detects this specific verification error and asks whether to allow a one-run compatibility mode. The mode relaxes strict RFC 5280 checks for the Indexer TLS context only; certificate verification, trust anchoring, validity checks and hostname verification remain enabled. Telegram's own HTTPS connection continues to use normal strict verification.
+
+The preferred long-term fix is to issue a standards-compliant CA certificate with critical `keyUsage=keyCertSign,cRLSign`, then ensure the Indexer server certificate chains to it. Do not use the compatibility mode for an unknown or untrusted certificate.
