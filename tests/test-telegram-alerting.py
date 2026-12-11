@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Offline checks for the optional Telegram/OpenSearch alerting setup."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "wazuh-manager" / "setup-telegram-alerts.py"
+SPEC = importlib.util.spec_from_file_location("telegram_alerting_setup", SCRIPT)
+assert SPEC and SPEC.loader
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class TelegramAlertingConfigTests(unittest.TestCase):
+    def test_channel_config_is_a_webhook_destination(self) -> None:
+        config = MODULE.build_channel_config("123456:token-value")
+        self.assertEqual(config["config_type"], "webhook")
+        self.assertTrue(config["is_enabled"])
+        self.assertEqual(config["webhook"]["method"], "POST")
+        self.assertEqual(
+            config["webhook"]["header_params"]["Content-Type"],
+            "application/json",
+        )
+        self.assertEqual(
+            config["webhook"]["url"],
+            "https://api.telegram.org/bot123456:token-value/sendMessage",
+        )
+
+    def test_monitor_targets_critical_wazuh_alerts(self) -> None:
+        monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890")
+        self.assertEqual(monitor["monitor_type"], "query_level_monitor")
+        self.assertEqual(monitor["schedule"]["period"], {"interval": 1, "unit": "MINUTES"})
+        search = monitor["inputs"][0]["search"]
+        self.assertEqual(search["indices"], ["wazuh-alerts-*"])
+        query = search["query"]
+        self.assertEqual(
+            query["query"]["bool"]["filter"][1]["range"]["rule.level"]["gte"],
+            12,
+        )
+        self.assertEqual(
+            monitor["triggers"][0]["condition"]["script"]["source"],
+            "ctx.results[0].hits.total.value > 0",
+        )
+
+    def test_monitor_builds_valid_telegram_json_and_topic(self) -> None:
+        monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890", "456")
+        action = monitor["triggers"][0]["actions"][0]
+        payload = json.loads(action["message_template"]["source"])
+        self.assertEqual(payload["chat_id"], "-1001234567890")
+        self.assertEqual(payload["message_thread_id"], 456)
+        self.assertIn("{{#ctx.results.0.hits.hits}}", payload["text"])
+        self.assertIn("{{_source.agent.ip}}", payload["text"])
+        self.assertEqual(action["destination_id"], MODULE.CHANNEL_ID)
+
+    def test_monitor_can_target_general_chat_without_thread_id(self) -> None:
+        monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "123456789")
+        payload = json.loads(monitor["triggers"][0]["actions"][0]["message_template"]["source"])
+        self.assertNotIn("message_thread_id", payload)
+
+    def test_existing_monitor_must_match_chat_and_topic(self) -> None:
+        monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890", "456")
+        self.assertTrue(
+            MODULE.monitor_matches_settings(
+                monitor, MODULE.CHANNEL_ID, "-1001234567890", "456"
+            )
+        )
+        self.assertFalse(
+            MODULE.monitor_matches_settings(
+                monitor, MODULE.CHANNEL_ID, "-1001234567890", "789"
+            )
+        )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
