@@ -92,21 +92,37 @@ class TelegramAlertingConfigTests(unittest.TestCase):
             "https://api.telegram.org/bot123456:token-value/sendMessage",
         )
 
-    def test_monitor_targets_critical_wazuh_alerts(self) -> None:
+    def test_monitor_targets_only_known_malware_detection_rules(self) -> None:
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890")
         self.assertEqual(monitor["monitor_type"], "query_level_monitor")
         self.assertEqual(monitor["schedule"]["period"], {"interval": 1, "unit": "MINUTES"})
         search = monitor["inputs"][0]["search"]
         self.assertEqual(search["indices"], ["wazuh-alerts-*"])
-        query = search["query"]
+        filters = search["query"]["query"]["bool"]["filter"]
         self.assertEqual(
-            query["query"]["bool"]["filter"][1]["range"]["rule.level"]["gte"],
-            12,
+            filters[1],
+            {"terms": {"rule.id": list(MODULE.MALWARE_RULE_IDS)}},
         )
+        self.assertIn("100500", MODULE.MALWARE_RULE_IDS)  # ClamAV
+        self.assertIn("100501", MODULE.MALWARE_RULE_IDS)  # YARA base rule
+        self.assertIn("110202", MODULE.MALWARE_RULE_IDS)  # YARA medium/low
+        self.assertIn("62123", MODULE.MALWARE_RULE_IDS)  # Windows Defender
+        self.assertNotIn("40101", MODULE.MALWARE_RULE_IDS)  # successful login
+        self.assertNotIn("rule.level", json.dumps(filters))
         self.assertEqual(
             monitor["triggers"][0]["condition"]["script"]["source"],
             "ctx.results[0].hits.total.value > 0",
         )
+
+    def test_monitor_uses_expected_malware_filter_for_idempotency(self) -> None:
+        monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890")
+        self.assertTrue(MODULE.monitor_has_current_malware_filter(monitor))
+
+        stale_monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890")
+        stale_monitor["inputs"][0]["search"]["query"]["query"]["bool"]["filter"][1] = {
+            "range": {"rule.level": {"gte": 12}}
+        }
+        self.assertFalse(MODULE.monitor_has_current_malware_filter(stale_monitor))
 
     def test_monitor_builds_valid_telegram_json_and_topic(self) -> None:
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890", "456")
@@ -138,14 +154,85 @@ class TelegramAlertingConfigTests(unittest.TestCase):
 
     def test_existing_monitor_search_result_uses_nested_monitor_document(self) -> None:
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890", "456")
-        hit = {"_id": "existing-monitor-id", "_source": {"monitor": monitor}}
-        source = hit["_source"].get("monitor", hit["_source"])
-        self.assertEqual(source["name"], MODULE.MONITOR_NAME)
-        self.assertTrue(
-            MODULE.monitor_matches_settings(
-                source, MODULE.CHANNEL_ID, "-1001234567890", "456"
-            )
+        hit = {
+            "_id": "existing-monitor-id",
+            "_seq_no": 7,
+            "_primary_term": 2,
+            "_source": {"monitor": monitor},
+        }
+        api = Mock()
+        api.request.return_value = {"hits": {"hits": [hit]}}
+
+        existing = MODULE.find_existing_monitor(
+            api, MODULE.CHANNEL_ID, "-1001234567890", "456"
         )
+
+        self.assertEqual(existing["id"], "existing-monitor-id")
+        self.assertEqual(existing["seq_no"], 7)
+        self.assertEqual(existing["primary_term"], 2)
+        self.assertEqual(existing["source"]["name"], MODULE.MONITOR_NAME)
+
+    def test_existing_monitor_is_updated_when_old_severity_filter_is_present(self) -> None:
+        monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890", "456")
+        monitor["inputs"][0]["search"]["query"]["query"]["bool"]["filter"][1] = {
+            "range": {"rule.level": {"gte": 12}}
+        }
+        monitor["triggers"][0]["id"] = "existing-trigger-id"
+        monitor["triggers"][0]["actions"][0]["id"] = "existing-action-id"
+        existing = {
+            "id": "existing-monitor-id",
+            "seq_no": 9,
+            "primary_term": 3,
+            "source": monitor,
+        }
+        api = Mock()
+
+        result = MODULE.configure_monitor(
+            api,
+            MODULE.CHANNEL_ID,
+            "-1001234567890",
+            "456",
+            existing_monitor=existing,
+        )
+
+        self.assertEqual(result, "existing-monitor-id")
+        api.request.assert_called_once()
+        call = api.request.call_args
+        self.assertEqual(
+            call.args[0],
+            f"{MODULE.MONITOR_ENDPOINT}/existing-monitor-id?if_seq_no=9&if_primary_term=3",
+        )
+        self.assertEqual(call.kwargs["method"], "PUT")
+        payload = call.kwargs["payload"]
+        self.assertEqual(
+            payload["inputs"][0]["search"]["query"]["query"]["bool"]["filter"][1],
+            {"terms": {"rule.id": list(MODULE.MALWARE_RULE_IDS)}},
+        )
+        self.assertEqual(payload["triggers"][0]["id"], "existing-trigger-id")
+        self.assertEqual(
+            payload["triggers"][0]["actions"][0]["id"], "existing-action-id"
+        )
+
+    def test_existing_monitor_with_current_filter_is_not_rewritten(self) -> None:
+        monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890", "456")
+        existing = {
+            "id": "existing-monitor-id",
+            "seq_no": 9,
+            "primary_term": 3,
+            "source": monitor,
+        }
+        api = Mock()
+
+        result = MODULE.configure_monitor(
+            api,
+            MODULE.CHANNEL_ID,
+            "-1001234567890",
+            "456",
+            existing_monitor=existing,
+        )
+
+        self.assertEqual(result, "existing-monitor-id")
+        api.request.assert_not_called()
 
     def test_prompt_reads_from_inherited_terminal_stdin(self) -> None:
         fake_stdin = io.StringIO("\n")
