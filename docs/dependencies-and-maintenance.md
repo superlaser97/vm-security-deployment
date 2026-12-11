@@ -368,7 +368,7 @@ Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTim
 Get-MpThreatDetection | Select-Object InitialDetectionTime, ThreatID, ActionSuccess, ThreatStatusID, Resources, ProcessName
 Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 20
 Get-Service WazuhSvc
-Get-Content "$env:ProgramFiles(x86)\\ossec-agent\\ossec.log" -Tail 50
+Get-Content "$env:ProgramFiles(x86)\ossec-agent\ossec.log" -Tail 50
 ```
 
 For Wazuh inventory, confirm the endpoint is present in the inventory/Vulnerability Detection views and that recently installed software or hotfixes are reflected after Syscollector collection and Manager evaluation. Wazuh Syscollector's default scan interval is one hour and it scans on Agent start; inventory changes are sent to the Manager periodically. See [Syscollector configuration](https://documentation.wazuh.com/current/user-manual/capabilities/vulnerability-detection/configuring-scans.html).
