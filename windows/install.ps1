@@ -31,7 +31,6 @@ try {
   if ($RefreshDefenderSignatures) { $Arguments.RefreshDefenderSignatures = $true }
   if ($SetDailyQuickScan) { $Arguments.SetDailyQuickScan = $true }
   & $TempScript @Arguments
-  if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "Windows endpoint installer failed with exit code $LASTEXITCODE." }
 }
 finally {
   Remove-Item -LiteralPath $TempScript -Force -ErrorAction SilentlyContinue
