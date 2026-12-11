@@ -1,13 +1,22 @@
 # External Dependencies, Integration and Maintenance
 
-**Review date:** 2026-12-09  
-**Applies to:** the public main branch of this repository.
+**Review date:** 2026-12-11  
+**Applies to:** Linux endpoint implementation and the Windows implementation in `feature/windows-native-defender` / draft PR #2.
 
-This guide identifies the external software, package repositories, signature/rule sources and CI actions used by the project. It explains how each dependency integrates, who maintains it, how to update it safely and how to validate changes. It complements the root README.
+This guide identifies the external software, package repositories, native security components, signature/rule sources and CI actions used by both endpoint implementations. Linux uses ClamAV, FreshClam, Auditd and classic YARA; Windows prioritises Microsoft Defender Antivirus, Windows Event Logs, Windows Security Auditing and Wazuh FIM/Syscollector. It explains how each dependency integrates, who maintains it, how to update it safely and how to validate changes.
 
-The optional install.sh bootstrap downloads a selected GitHub branch, tag or commit over HTTPS, extracts it into a temporary directory, and invokes deploy.sh. It requires curl and tar, and retains bootstrap deployment logs under /var/log/linux-security-deployment. The convenience curl | sudo bash form executes downloaded code as root; review the script and pin a reviewed commit for repeatable deployments.
+The optional `install.sh` bootstrap is **Linux-only**: it downloads a selected GitHub branch, tag or commit over HTTPS, extracts it into a temporary directory, and invokes `deploy.sh`. It requires curl and tar, and retains bootstrap deployment logs under `/var/log/linux-security-deployment`. The convenience curl | sudo bash form executes downloaded code as root; review the script and pin a reviewed commit for repeatable deployments. Windows uses the separate PowerShell implementation in `windows/` and does not use this bootstrap.
 
 ## 1. Dependency model
+
+### Platform split
+
+| Platform | Installer | Primary malware protection | Audit/event telemetry | Scheduled scanning |
+|---|---|---|---|---|
+| Linux | `deploy.sh` / `install.sh` | ClamAV + FreshClam; optional YARA | Auditd | Project daily scan wrapper (default 02:15 local time) |
+| Windows | `windows/deploy.ps1` | Microsoft Defender Antivirus | Windows Defender Operational, Security/System/Application Event Logs and centrally managed Advanced Audit Policy | Defender's own maintenance schedule; optional explicit daily quick-scan time |
+
+The two deployment paths are intentionally separate. Linux-specific dependencies and configuration under sections 3.1–3.6 below do not apply to Windows. Windows does not install ClamAV, FreshClam, Auditd, Bash, systemd, cron or logrotate.
 
 ### Repeat-run behaviour
 
@@ -26,7 +35,7 @@ The Wazuh Manager is an existing external service. This repository installs an A
 
 SOCFortress Wazuh-Rules is a reference source for selected Auditd and YARA detection ideas, not a runtime dependency. This project maintains its own XML profiles and JSON event format. Do not run the SOCFortress bulk installer on top of this project.
 
-## 2. External dependency register
+## 2. Linux external dependency register
 
 | Dependency | Source used by this project | Role and integration point | Maintenance owner |
 |---|---|---|---|
@@ -41,6 +50,21 @@ SOCFortress Wazuh-Rules is a reference source for selected Auditd and YARA detec
 | YARA rule content | Operator-approved rule repositories or internal rules; not bundled by default | Files staged under /opt/linux-security/yara-rules are evaluated by the endpoint scanner | Security content owner |
 | GitHub Actions | actions/checkout and actions/setup-python in .github/workflows/validate.yml | CI checks source syntax, scanner tests and Wazuh XML/rule references | Repository maintainer |
 | SOCFortress Wazuh-Rules | Public GitHub repository, reference only | Selected Auditd/YARA use-case reference; no files downloaded at runtime | Repository maintainer |
+
+### Windows dependency register
+
+| Dependency | Source / availability | Role and integration point | Maintenance owner |
+|---|---|---|---|
+| Wazuh Agent for Windows | Official Wazuh Windows MSI repository (`packages.wazuh.com/4.x/windows`) | Endpoint agent; installed by `windows/deploy.ps1`, forwards event-channel telemetry | Wazuh platform administrator |
+| Microsoft Defender Antivirus | Windows component / Windows Server Defender feature | Primary antivirus; real-time protection, signatures, scans and threat remediation | Windows endpoint/security administrator |
+| Defender PowerShell module | Windows Defender platform | `Get-MpComputerStatus`, `Get-MpThreatDetection`, `Update-MpSignature`, `Start-MpScan` and optional scan-schedule configuration | Windows endpoint/security administrator |
+| Windows Event Log | Windows operating system | Defender Operational, Security, System and Application channels; collected by Wazuh Agent `eventchannel` support | Windows endpoint/security administrator |
+| Windows Advanced Audit Policy | Windows Group Policy, local policy or endpoint management platform | Account, logon, process creation and audit-policy events; policy is not silently modified by this project | Windows/domain policy owner |
+| Wazuh Syscollector and FIM | Wazuh Agent built-in modules | Software/OS/hotfix inventory, vulnerability detection inputs, selected file and registry integrity monitoring | Wazuh platform administrator |
+| PowerShell 5.1+ | Windows component | Windows installer and on-demand Defender scan helper | Windows endpoint administrator |
+| YARA (optional/future Windows extension) | Not installed by current Windows installer | Not currently used by the Windows deployment; do not treat it as an implemented Windows dependency | Security content owner |
+
+Windows Defender Antivirus is used instead of installing a second antivirus. Microsoft Defender for Endpoint (MDE) is a separate service and is not required or configured by this project. Existing GPO/MDM, tamper protection and third-party antivirus policy remain authoritative.
 
 ### Authoritative source links
 
@@ -217,6 +241,22 @@ integrations/security_scan.py uses Python's standard library. There is no requir
 
 The shell installer requires Bash, systemd, curl and standard OS utilities. The daily scan wrapper uses flock from util-linux; the cron job uses cron on Debian/Ubuntu or crond on Enterprise Linux; log retention uses logrotate. GnuPG is used to import/convert the Wazuh package signing key. Keep these tools patched through the operating-system update process.
 
+### 3.7 Windows-native components
+
+The Windows implementation is separate from the Linux Bash modules and is maintained under `windows/`.
+
+**Wazuh Agent MSI.** The PowerShell installer downloads the selected official Wazuh Windows MSI from `packages.wazuh.com/4.x/windows`, checks its Authenticode signature, and installs it with the Manager, Agent name and group properties. The example Agent version in the script is pinned; verify availability and Agent/Manager compatibility before changing it. Existing Wazuh Agent enrollment is preserved. The installer refuses to silently repoint an existing Agent to another Manager.
+
+**Microsoft Defender Antivirus.** Defender is the primary Windows malware protection engine. The installer checks `Get-MpComputerStatus` and reports service, antivirus, real-time protection and signature state. Signature refresh and daily quick-scan scheduling are opt-in parameters. Defender is not forced out of passive mode, and the script does not override Group Policy, MDM, tamper protection or third-party antivirus settings. Windows Server Defender feature installation is separately opt-in.
+
+**Defender event collection.** The Manager shared configuration collects `Microsoft-Windows-Windows Defender/Operational` using Wazuh's `eventchannel` log format. Wazuh has built-in Windows Defender decoders and rules (currently rule IDs 62100–62599); this project does not duplicate them with custom decoder/rule IDs. Refer to the official [Windows Defender log collection guide](https://documentation.wazuh.com/current/user-manual/capabilities/malware-detection/win-defender-logs-collection.html).
+
+**Windows auditing and FIM.** The shared Windows Agent configuration enables FIM on selected persistence-related directories and registry Run/RunOnce keys. Standard Security, System and Application event channels are collected by the Wazuh Agent. Stronger account/process attribution requires an approved Advanced Audit Policy; this project documents the recommended audit categories but does not silently change local/domain policy. Process command-line auditing can increase event volume and expose sensitive arguments.
+
+**Inventory and vulnerability detection.** Wazuh Syscollector is enabled by default and collects Windows OS/software and installed-hotfix inventory. Wazuh Vulnerability Detection correlates that inventory with Wazuh CTI; no additional vulnerability scanner is installed by this project. See [Wazuh vulnerability detection](https://documentation.wazuh.com/current/user-manual/capabilities/vulnerability-detection/how-it-works.html).
+
+**YARA and Sysmon.** Neither YARA nor Sysmon is installed by the current Windows installer. They remain possible future opt-in extensions if a tested requirement justifies the additional software and telemetry volume.
+
 ## 4. Integration data flow
 
 1. **Package installation:** the endpoint obtains the Agent, ClamAV, Auditd, YARA, Python and supporting utilities from configured package repositories.
@@ -249,6 +289,10 @@ The Manager-side installer backs up the files it manages and checks incoming XML
 | YARA engine | Use a maintained signed OS package or a pinned upstream release; do not switch to YARA-X without compatibility testing. |
 | YARA rule packs | Pin each source to a commit/tag and record hashes, licence and review date. |
 | Project Manager rules | Version with this repository; validate unique IDs and parent-rule compatibility on the target Manager. |
+| Windows Wazuh Agent MSI | Pin a version compatible with the Manager; verify the Authenticode signature and test a Windows pilot before fleet rollout. |
+| Microsoft Defender Antivirus | Maintain through Windows servicing and approved Defender security-intelligence updates; do not deploy a second antivirus by default. |
+| Windows audit policy | Version and review through GPO/MDM or the approved endpoint policy platform; assess Security log volume and command-line privacy. |
+| Windows PowerShell deployment | Review script changes, test on supported Windows client and Server images, and retain the previous approved script/package for rollback. |
 | GitHub Actions | Review action releases; pin each action to a verified full commit SHA for hardened production workflows. |
 
 The deployment script does not automatically upgrade the entire endpoint. Repeated runs leave an installed Wazuh Agent at its current version unless WAZUH_AGENT_VERSION explicitly requests a different one. Apart from Wazuh's explicit hold/disable behaviour, product packages follow the OS repository update policy. The host's patch-management process must schedule and control updates to ClamAV, Auditd, YARA, Python and supporting utilities.
@@ -257,9 +301,9 @@ The deployment script does not automatically upgrade the entire endpoint. Repeat
 
 | Frequency | Activity |
 |---|---|
-| Daily | Confirm FreshClam update success; check scanner errors and stale endpoint/Manager connectivity. |
-| Weekly | Apply approved OS security updates to a pilot VM; inspect Wazuh Agent, Auditd and cron service health; review log growth and scan duration. |
-| Monthly | Review Wazuh, ClamAV, Auditd and YARA release/security notes; review EPEL/package availability; review third-party YARA rule sources, licences, commits and false positives. |
+| Daily | Linux: confirm FreshClam update success and scanner errors. Windows: check Defender protection/signature health and Wazuh Agent connectivity. |
+| Weekly | Apply approved Linux/Windows OS security updates to pilot VMs; inspect Wazuh Agent, Auditd/Defender event collection and scheduled scan health; review log growth and scan duration. |
+| Monthly | Review Wazuh, ClamAV, Auditd, YARA and Microsoft Defender release/security notes; review EPEL/package availability, Windows servicing and Defender intelligence freshness; review any approved YARA rule sources and false positives. |
 | Before every release | Run CI, test supported OS images, validate Manager rules with the target Wazuh version, test alert delivery, update dependency records and prepare rollback. |
 | After an emergency advisory | Assess exposure immediately, test the smallest required update, then use the expedited change path. Do not wait for the monthly cycle. |
 
@@ -272,12 +316,13 @@ The deployment script does not automatically upgrade the entire endpoint. Repeat
 
        python3 -m py_compile integrations/security_scan.py tests/test-scanner.py tests/test-rule-files.py tests/test-deployment-config.py wazuh-manager/validate-rule-ids.py
        bash -n deploy.sh
+       python3 tests/test-windows-package.py
        python3 tests/test-scanner.py
        python3 tests/test-deployment-config.py
        python3 tests/test-rule-files.py
 
    GitHub Actions runs the source-level checks on push and pull request. CI does not prove live service integration.
-5. **Run product checks.** Check product versions, service state, FreshClam freshness, effective Audit rules, Wazuh Agent connection and Manager XML analysis. Use wazuh-logtest with representative events and confirm that endpoint events arrive at the Manager.
+5. **Run product checks.** Linux: check product versions, FreshClam freshness, effective Audit rules and Manager XML analysis. Windows: check Defender status/signature freshness, Defender Operational events, Wazuh Agent service and the selected file/registry FIM settings. Use `wazuh-logtest` for the relevant built-in/custom rule checks and confirm endpoint events arrive at the Manager.
 6. **Promote gradually.** Apply to a pilot VM group, compare CPU/disk scan load, alert volume and false positives, then approve wider rollout.
 7. **Record and recover.** Store exact approved versions and rule hashes. Keep VM snapshots or known-good packages and backed-up Manager rules/configuration. Do not rely on package-manager rollback to restore configuration or signature data.
 
@@ -308,11 +353,26 @@ For Enterprise Linux:
 
 Some package names differ by distribution; reconcile missing names against that OS's package split rather than assuming that every distribution uses identical package names.
 
+### Windows inventory and service checks
+
+Run in an elevated PowerShell session on a representative Windows endpoint:
+
+```powershell
+Get-ComputerInfo | Select-Object WindowsProductName, WindowsVersion, OsBuildNumber
+Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+Get-MpThreatDetection | Select-Object InitialDetectionTime, ThreatID, ActionSuccess, ThreatStatusID, Resources, ProcessName
+Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 20
+Get-Service WazuhSvc
+Get-Content "$env:ProgramFiles(x86)\\ossec-agent\\ossec.log" -Tail 50
+```
+
+For Wazuh inventory, confirm the endpoint is present in the inventory/Vulnerability Detection views and that recently installed software or hotfixes are reflected after Syscollector collection and Manager evaluation. Wazuh Syscollector's default scan interval is one hour and it scans on Agent start; inventory changes are sent to the Manager periodically. See [Syscollector configuration](https://documentation.wazuh.com/current/user-manual/capabilities/vulnerability-detection/configuring-scans.html).
+
 ## 6. Rule and configuration maintenance
 
 ### 6.1 Keep endpoint and Manager profiles in sync
 
-Any change to an Audit key in config/modules/auditd.sh must be reviewed together with the matching condition in wazuh-manager/profiles/auditd-enhanced.xml. Any change to YARA event fields or severity semantics in integrations/security_scan.py must be reviewed alongside wazuh-manager/linux_security_rules.xml and wazuh-manager/profiles/yara-enhanced.xml.
+Any change to a Linux Audit key in config/modules/auditd.sh must be reviewed together with the matching condition in wazuh-manager/profiles/auditd-enhanced.xml. Any change to Linux YARA event fields or severity semantics in integrations/security_scan.py must be reviewed alongside wazuh-manager/linux_security_rules.xml and wazuh-manager/profiles/yara-enhanced.xml. Windows Defender events currently use Wazuh's built-in Windows Defender rules; changes to the Windows event-channel collection or shared FIM configuration must be reviewed against `wazuh-manager/windows/agent.conf` and tested on a Windows pilot.
 
 Do not rename event fields or Audit keys in one file only. Use one pull request for both sides, add/adjust synthetic test events, and validate on the exact Manager release.
 
@@ -354,7 +414,10 @@ If a rule pack does not support the metadata convention, detections still occur;
 
 - [ ] Dependency source links and package names still match the supported OS matrix.
 - [ ] Wazuh Agent version is compatible with the target Manager.
-- [ ] ClamAV engine and FreshClam update successfully.
+- [ ] ClamAV engine and FreshClam update successfully on Linux endpoints.
+- [ ] Windows Defender is enabled/healthy where it is the selected antivirus, and its security intelligence is current.
+- [ ] Windows Defender Operational events are collected and matched by the built-in Wazuh Windows Defender rules.
+- [ ] The Windows Wazuh Agent MSI signature is valid and the Agent remains connected to the intended Manager.
 - [ ] YARA engine supports the scanner's expected CLI and metadata output.
 - [ ] YARA rule packs have reviewed provenance, licence, hashes and test results.
 - [ ] Auditd rules load without removing existing host policy.
@@ -365,4 +428,4 @@ If a rule pack does not support the metadata convention, detections still occur;
 - [ ] Scan duration, CPU, disk I/O, log volume and false-positive rate are acceptable.
 - [ ] Rollback artifacts and change records are available.
 
-**Operational boundary:** successful CI does not mean production certification. Each supported Linux image, package source, Wazuh Manager version, Audit policy and YARA rule collection still needs environment-level staging and end-to-end validation.
+**Operational boundary:** successful CI does not mean production certification. Each supported Linux image, Windows edition, package source, Wazuh Manager/Agent version, Defender mode, Windows audit policy, Linux Audit policy and YARA rule collection still needs environment-level staging and end-to-end validation.
