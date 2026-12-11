@@ -41,7 +41,7 @@ The installer downloads the package and configures the endpoint. On supported Li
 - YARA scanning using rules that you provide.
 - A daily malware scan (default: 02:15 local time).
 
-Supported Linux releases: Ubuntu 22.04/24.04, Debian 12/13, Rocky Linux 9, AlmaLinux 9 and RHEL 9. The VM needs root/sudo access and HTTPS access to the operating-system and Wazuh package repositories.
+Supported Linux releases: Ubuntu 22.04/24.04/26.04 LTS, Debian 12/13, Rocky Linux 9, AlmaLinux 9 and RHEL 9. Ubuntu 26.04.1 is included under 26.04 LTS. The VM needs root/sudo access and HTTPS access to the operating-system and Wazuh package repositories.
 
 ## 3. Install on Windows VMs
 
