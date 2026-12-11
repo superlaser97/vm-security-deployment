@@ -1,0 +1,37 @@
+# Telegram Notifications
+
+The optional Manager setup provisions a Telegram notification channel and an OpenSearch Alerting monitor in the existing Wazuh Indexer. It does not install another service.
+
+## Enable Telegram during Manager setup
+
+Run on the Wazuh Manager master as root:
+
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --telegram
+
+The normal Manager group and rule setup runs first. The Telegram step then prompts for:
+
+- **Indexer HTTPS URL:** the OpenSearch/Wazuh Indexer API endpoint, usually port 9200. Use a host name or IP address covered by the Indexer certificate.
+- **Indexer username/password:** an account permitted to manage Notifications channels and Alerting monitors and read wazuh-alerts-*. Password input is hidden.
+- **CA certificate:** path to the CA certificate that signed the Indexer HTTPS certificate. The default is /etc/wazuh-indexer/certs/root-ca.pem when present. Leave blank only when the certificate chains to a CA trusted by the system. TLS verification is not disabled.
+- **Telegram bot token:** create a bot with @BotFather. Token input is hidden.
+- **Chat ID:** numeric Telegram user or group chat ID. Add the bot to a group and send a message in the group before retrieving its ID.
+- **Topic/thread ID:** optional Telegram forum topic ID; leave blank for the general group chat.
+
+The script sends a test message before creating OpenSearch resources. Since manager-install.sh is normally run through a pipe, prompts read from the controlling terminal; run it from an interactive terminal.
+
+## What it creates
+
+- A Notifications custom webhook channel named VM Security Telegram.
+- An Alerting query-level monitor named VM Security Telegram Critical Alerts, scheduled once per minute against wazuh-alerts-*.
+- A trigger for Wazuh alerts where rule.level is greater than or equal to 12.
+- Telegram messages containing up to five matching alert records, including agent name, IP address, rule ID, rule level, description and timestamp.
+
+The threshold is Wazuh rule level, not CVSS severity. The repository's base ClamAV and YARA malware detections are level 12; enhanced critical YARA detections are level 14. Lower-level scanner errors and routine audit events are not sent by this monitor. Adjust the monitor in Dashboard > Alerting > Monitors to change the threshold or schedule.
+
+## Security and operational notes
+
+- The bot token is stored in the OpenSearch Notifications webhook URL. Indexer administrators who can inspect notification configurations may be able to retrieve it. Restrict API and Dashboard access to trusted administrators.
+- The Indexer account password is used only during setup and is not written to the repository or a local credentials file.
+- The script verifies Indexer TLS certificates and does not offer an insecure certificate-verification bypass.
+- This configures the Indexer-side Notifications and Alerting plugins. It does not modify endpoint agents or Wazuh Manager rules.
+- If a monitor with the managed name already exists but points to a different notification destination or chat/topic, setup stops rather than overwriting it. Review or remove it manually before rerunning.
