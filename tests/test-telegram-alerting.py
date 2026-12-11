@@ -87,7 +87,7 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         )
 
     def test_terminal_prompt_reads_from_tty_stdin(self) -> None:
-        fake_stdin = io.StringIO("https://indexer.example:9200\\n")
+        fake_stdin = io.StringIO("https://indexer.example:9200\n")
         fake_stdin.isatty = lambda: True
         with patch.object(MODULE.sys, "stdin", fake_stdin):
             value = MODULE.tty_input("Indexer URL", "https://localhost:9200")
