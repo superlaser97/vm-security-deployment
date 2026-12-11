@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "wazuh-manager" / "setup-telegram-alerts.py"
@@ -83,6 +85,22 @@ class TelegramAlertingConfigTests(unittest.TestCase):
                 source, MODULE.CHANNEL_ID, "-1001234567890", "456"
             )
         )
+
+    def test_terminal_prompt_uses_tty_stdin_when_available(self) -> None:
+        fake_stdin = io.StringIO("https://indexer.example:9200\\n")
+        fake_stdin.isatty = lambda: True
+        with patch.object(MODULE.sys, "stdin", fake_stdin):
+            with patch("builtins.open", side_effect=AssertionError("should not open /dev/tty")):
+                value = MODULE.tty_input("Indexer URL", "https://localhost:9200")
+        self.assertEqual(value, "https://indexer.example:9200")
+
+    def test_terminal_prompt_explains_when_no_tty_is_available(self) -> None:
+        fake_stdin = io.StringIO("")
+        fake_stdin.isatty = lambda: False
+        with patch.object(MODULE.sys, "stdin", fake_stdin):
+            with patch("builtins.open", side_effect=OSError(6, "No such device or address")):
+                with self.assertRaisesRegex(MODULE.SetupError, "allocated PTY"):
+                    MODULE.tty_input("Indexer URL")
 
 
 if __name__ == "__main__":
