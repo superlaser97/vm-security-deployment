@@ -130,9 +130,11 @@ ROLLBACK_NEEDED=false
 if [[ "$DO_TELEGRAM" == true ]]; then
   log "Configuring Telegram notification channel and critical-alert monitor through the Wazuh Indexer API."
 
-  # Collect setup values in Bash from the controlling terminal. This avoids
-  # Python input/getpass differences with SSH PTYs and curl | sudo bash.
+  # The bootstrap was invoked as curl | sudo bash, so stdin is still the
+  # installer pipe here. Switch stdin to the controlling terminal once so
+  # every Bash prompt and the Python helper inherit the same interactive input.
   [[ -r /dev/tty ]] || fail "Telegram setup requires an interactive terminal. Reconnect with SSH PTY allocation enabled."
+  exec </dev/tty
   prompt_tty() {
     local target="$1" label="$2" default_value="${3-}" answer prompt
     if [[ -n "$default_value" ]]; then
