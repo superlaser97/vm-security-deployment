@@ -5,11 +5,13 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPLOY = ROOT / "windows" / "deploy.ps1"
+INSTALL = ROOT / "windows" / "install.ps1"
+UNINSTALL = ROOT / "windows" / "uninstall.ps1"
 SCAN = ROOT / "windows" / "scan.ps1"
 MANAGER = ROOT / "wazuh-manager" / "windows" / "agent.conf"
 README = ROOT / "windows" / "README.md"
 
-for path in (DEPLOY, SCAN, MANAGER, README):
+for path in (DEPLOY, INSTALL, UNINSTALL, SCAN, MANAGER, README):
     assert path.is_file(), f"Missing Windows package file: {path.relative_to(ROOT)}"
 
 xml_root = ET.parse(MANAGER).getroot()
@@ -27,13 +29,20 @@ assert syscheck.findall("windows_registry")
 assert syscheck.findall("directories")
 
 deploy = DEPLOY.read_text(encoding="utf-8")
+install = INSTALL.read_text(encoding="utf-8")
+uninstall = UNINSTALL.read_text(encoding="utf-8")
 scan = SCAN.read_text(encoding="utf-8")
 readme = README.read_text(encoding="utf-8")
 for fragment in ("Get-MpComputerStatus", "Get-AuthenticodeSignature",
                  "WAZUH_MANAGER=", "WAZUH_AGENT_GROUP=", "WAZUH_AGENT_NAME="):
     assert fragment in deploy, f"Missing installer capability: {fragment}"
+for fragment in ("Invoke-WebRequest", "windows/deploy.ps1", "& $TempScript"):
+    assert fragment in install, f"Missing bootstrap capability: {fragment}"
+for fragment in ("RemoveWazuhAgent", "msiexec.exe", "Get-ItemProperty"):
+    assert fragment in uninstall, f"Missing uninstall capability: {fragment}"
 for fragment in ("Start-MpScan", "Get-MpComputerStatus"):
     assert fragment in scan, f"Missing scan capability: {fragment}"
 assert "ClamAV" in readme and "ClamAV" in deploy
 assert "Sysmon" in readme and "optional" in readme.lower()
-print("PASS: Windows-native Defender/Wazuh package and Manager XML are structurally valid.")
+assert "Defender and its settings" in readme
+print("PASS: Windows-native install, uninstall, Defender collection and Manager XML are present.")
