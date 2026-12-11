@@ -8,6 +8,7 @@ LINUX_GROUP="linux-servers"
 WINDOWS_GROUP="windows-servers"
 DO_LINUX=true
 DO_WINDOWS=true
+DO_TELEGRAM=false
 WINDOWS_CHANGED=false
 WINDOWS_BACKUP=""
 WINDOWS_TARGET=""
@@ -24,6 +25,7 @@ Options:
   --skip-linux          Skip Linux rules and shared configuration.
   --skip-windows        Skip Windows shared configuration.
   --manager-home PATH   Wazuh installation path (default: /var/ossec).
+  --telegram            Configure Telegram webhook and critical-alert monitor.
   -h, --help            Show this help.
 USAGE
 }
@@ -40,12 +42,17 @@ while (($#)); do
       ;;
     --skip-linux) DO_LINUX=false; shift ;;
     --skip-windows) DO_WINDOWS=false; shift ;;
+    --telegram) DO_TELEGRAM=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) fail "Unknown option: $1" ;;
   esac
 done
 [[ $EUID -eq 0 ]] || fail "Run as root."
-[[ "$DO_LINUX" == true || "$DO_WINDOWS" == true ]] || fail "Nothing selected."
+[[ "$DO_LINUX" == true || "$DO_WINDOWS" == true || "$DO_TELEGRAM" == true ]] || fail "Nothing selected."
+if [[ "$DO_TELEGRAM" == true ]]; then
+  command -v python3 >/dev/null 2>&1 || fail "python3 is required for Telegram alert setup."
+  [[ -r "$BASE_DIR/setup-telegram-alerts.py" ]] || fail "Telegram setup helper is missing."
+fi
 for group in "$LINUX_GROUP" "$WINDOWS_GROUP"; do
   [[ "$group" =~ ^[A-Za-z0-9_.-]{1,128}$ && "$group" != "." && "$group" != ".." ]] || fail "Invalid Wazuh group name: $group"
 done
@@ -120,7 +127,52 @@ if [[ "$DO_WINDOWS" == true && "$WINDOWS_CHANGED" == true ]]; then
   systemctl is-active --quiet wazuh-manager || fail "Wazuh Manager is not active after configuration."
 fi
 ROLLBACK_NEEDED=false
+if [[ "$DO_TELEGRAM" == true ]]; then
+  log "Configuring Telegram notification channel and critical-alert monitor through the Wazuh Indexer API."
+
+  # The bootstrap was invoked as curl | sudo bash, so stdin is still the
+  # installer pipe here. Switch stdin to the controlling terminal once so
+  # every Bash prompt and the Python helper inherit the same interactive input.
+  [[ -r /dev/tty ]] || fail "Telegram setup requires an interactive terminal. Reconnect with SSH PTY allocation enabled."
+  exec </dev/tty
+  prompt_tty() {
+    local target="$1" label="$2" default_value="${3-}" answer prompt
+    if [[ -n "$default_value" ]]; then
+      prompt="$label [$default_value]: "
+    else
+      prompt="$label: "
+    fi
+    printf '%s' "$prompt" >&2
+    IFS= read -r answer || fail "Could not read '$label' from the terminal."
+    [[ -n "$answer" ]] || answer="$default_value"
+    printf -v "$target" '%s' "$answer"
+    log "Received $label; continuing."
+  }
+
+  DEFAULT_CA=""
+  [[ ! -r /etc/wazuh-indexer/certs/root-ca.pem ]] || DEFAULT_CA="/etc/wazuh-indexer/certs/root-ca.pem"
+  prompt_tty INDEXER_URL "Wazuh Indexer HTTPS URL (DNS name/IP must match certificate SAN)" "https://127.0.0.1:9200"
+  prompt_tty INDEXER_USERNAME "Indexer API username" "admin"
+  prompt_tty INDEXER_PASSWORD "Indexer API password"
+  prompt_tty INDEXER_CA "Indexer CA certificate path (blank uses system trust)" "$DEFAULT_CA"
+  printf '%s' "Telegram bot token: " >&2
+  IFS= read -r TELEGRAM_BOT_TOKEN || fail "Could not read the Telegram bot token from the terminal."
+  printf '\n' >&2
+  log "Received Telegram bot token; continuing."
+  prompt_tty TELEGRAM_CHAT_ID "Telegram chat ID (numeric; include -100 prefix for groups)"
+  prompt_tty TELEGRAM_THREAD_ID "Telegram topic/thread ID (leave blank for general chat)"
+
+  VMSEC_INDEXER_URL="$INDEXER_URL" \
+  VMSEC_INDEXER_USERNAME="$INDEXER_USERNAME" \
+  VMSEC_INDEXER_PASSWORD="$INDEXER_PASSWORD" \
+  VMSEC_INDEXER_CA="$INDEXER_CA" \
+  VMSEC_TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" \
+  VMSEC_TELEGRAM_CHAT_ID="$TELEGRAM_CHAT_ID" \
+  VMSEC_TELEGRAM_THREAD_ID="$TELEGRAM_THREAD_ID" \
+    python3 "$BASE_DIR/setup-telegram-alerts.py"
+fi
 log "Manager setup completed."
 [[ "$DO_LINUX" != true ]] || log "Linux endpoints: use group '$LINUX_GROUP'."
 [[ "$DO_WINDOWS" != true ]] || log "Windows endpoints: use group '$WINDOWS_GROUP'."
-log "Wazuh Manager itself, the Indexer and the Dashboard were not installed or modified."
+log "Wazuh Manager, Indexer and Dashboard binaries were not installed or upgraded."
+[[ "$DO_TELEGRAM" != true ]] || log "Telegram notification configuration was added to the existing OpenSearch Indexer."

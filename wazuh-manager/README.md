@@ -1,14 +1,12 @@
 # Wazuh Manager Setup
 
-This package provides a one-command setup for adding project-specific rules and endpoint groups to an **existing** Wazuh Manager. It does not install Wazuh Manager, Indexer, Dashboard or a load balancer.
+This package provides a one-command setup for adding project-specific rules and endpoint groups to an existing Wazuh Manager. It does not install Wazuh Manager, Indexer, Dashboard or a load balancer.
 
 ## Recommended setup
 
 Run once on the Wazuh Manager master as root:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s --
-```
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s --
 
 By default this:
 
@@ -23,19 +21,29 @@ In a Wazuh cluster, run this on the master only. Shared Agent configuration is s
 
 Use a different group name:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --linux-group linux-vms --windows-group windows-vms
-```
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --linux-group linux-vms --windows-group windows-vms
 
 When you choose custom group names, use the same names during endpoint installation: Linux accepts --group linux-vms; Windows accepts -AgentGroup "windows-vms".
 
 Configure one platform only:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --skip-windows
-```
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --skip-windows
 
 Use --skip-linux to configure the Windows group only. Use --ref to select a reviewed branch, tag or commit.
+
+## Optional Telegram notifications
+
+Add --telegram to configure Telegram delivery for critical Wazuh alerts:
+
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --telegram
+
+The Bash setup script redirects its standard input to the controlling terminal once, then prompts for the Indexer HTTPS URL (which must match a DNS name or IP address in the Indexer server certificate SAN), Indexer API username/password, CA certificate (or system trust), Telegram bot token, chat ID and optional Telegram forum topic ID. The Indexer password and Telegram bot token are both visible while typing. The Indexer URL defaults to `https://127.0.0.1:9200`; this default is valid only when that IP address appears in the Indexer certificate SAN. It sends a test message before creating or updating anything in OpenSearch. When Python/OpenSSL reports that a trusted legacy CA lacks the CA `keyUsage` extension, the setup explains the issue and asks whether to use a one-run compatibility mode. The preferred long-term fix is a CA certificate with critical `keyUsage=keyCertSign,cRLSign`; see the [Telegram notifications guide](../docs/telegram-notifications.md).
+
+The setup creates a Notifications custom-webhook channel and a one-minute query-level Alerting monitor over wazuh-alerts-*. The monitor sends alerts with Wazuh rule.level >= 12 and includes the agent name, agent IP, rule ID, level, description and timestamp. This is based on Wazuh rule level, not the CVSS score shown in Vulnerability Detection. The monitor includes the repository's default ClamAV and YARA detection rules, which use level 12 or higher.
+
+The setup does not install or upgrade Wazuh, OpenSearch or Dashboard. It stores the bot token in the OpenSearch Notifications channel URL, where Indexer administrators can access it. Restrict access to trusted administrators. The normal Manager setup remains unchanged unless --telegram is supplied.
+
+For API permissions, use an Indexer account allowed to manage Notifications channels, Alerting monitors and read wazuh-alerts-*. See the Telegram notifications guide in the docs folder for full setup notes.
 
 ## Requirements
 

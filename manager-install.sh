@@ -19,6 +19,7 @@ Options:
   --skip-linux          Skip Linux rules/group configuration.
   --skip-windows        Skip Windows group configuration.
   --manager-home PATH   Wazuh installation path (default: /var/ossec).
+  --telegram            Configure Telegram notifications for critical Wazuh alerts.
   -h, --help            Show this help.
 
 This configures an existing Wazuh Manager. It does not install Wazuh itself.
