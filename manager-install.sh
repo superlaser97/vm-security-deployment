@@ -41,7 +41,7 @@ while (($#)); do
       exit 0
       ;;
     *)
-      SETUP_ARGS+=("${SETUP_ARGS[@]}" "$1")
+      SETUP_ARGS+=("$1")
       shift
       ;;
   esac
