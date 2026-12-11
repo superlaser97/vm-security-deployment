@@ -21,6 +21,7 @@ Options:
       --manager-ip ADDRESS    Alias for --manager.
       --manager-address ADDR  Alias for --manager.
       --ref REF               Git branch, tag, or commit to download (default: main).
+      --group NAME            Wazuh Agent group (default: linux-servers).
   -h, --help                  Show this help.
 
 If --manager is omitted, deploy.sh prompts for the address when a terminal is
