@@ -167,8 +167,8 @@ def tty_input(prompt: str, default: str = "") -> str:
     prompt_text += ": "
     if not sys.stdin.isatty():
         raise SetupError(
-            "Telegram setup did not receive an interactive terminal. "
-            "Run it from an SSH session with PTY allocation enabled."
+            "Telegram setup did not inherit the controlling terminal. "
+            "Run the Manager installer from an interactive SSH session with a PTY."
         )
     try:
         value = input(prompt_text)
