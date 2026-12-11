@@ -10,7 +10,7 @@ Run on the Wazuh Manager master as root:
 
 The normal Manager group and rule setup runs first. The Telegram step then prompts for:
 
-- **Indexer HTTPS URL:** the OpenSearch/Wazuh Indexer API endpoint, usually port 9200. Enter a DNS name or IP address explicitly listed in the Indexer server certificate's Subject Alternative Name (SAN). Do not assume `localhost` is valid; use it only when `localhost` appears in the SAN.
+- **Indexer HTTPS URL:** the OpenSearch/Wazuh Indexer API endpoint, usually port 9200. The default is `https://127.0.0.1:9200`; use it when the certificate SAN contains `IP Address:127.0.0.1`. Otherwise enter a DNS name or IP address explicitly listed in the Indexer server certificate's Subject Alternative Name (SAN).
 
 To inspect the certificate presented by a local Indexer, run:
 
@@ -21,11 +21,11 @@ openssl s_client -connect localhost:9200 -showcerts </dev/null 2>/dev/null | ope
 Use one of the `DNS:` or `IP Address:` entries shown by that command in the HTTPS URL. If using a DNS SAN, make sure that name resolves to the Indexer from the Wazuh Manager (for example, verify with `getent hosts <dns-name>`).
 - **Indexer username/password:** an account permitted to manage Notifications channels and Alerting monitors and read wazuh-alerts-*. The password is entered visibly in the terminal during this setup.
 - **CA certificate:** path to the CA certificate that signed the Indexer HTTPS certificate. The default is /etc/wazuh-indexer/certs/root-ca.pem when present. Leave blank only when the certificate chains to a CA trusted by the system. TLS verification is not disabled.
-- **Telegram bot token:** create a bot with @BotFather. Token input is hidden.
+- **Telegram bot token:** create a bot with @BotFather. Token input is visible while typing.
 - **Chat ID:** numeric Telegram user or group chat ID. Add the bot to a group and send a message in the group before retrieving its ID.
 - **Topic/thread ID:** optional Telegram forum topic ID; leave blank for the general group chat.
 
-The script sends a test message before creating OpenSearch resources. Since manager-install.sh is normally run through a pipe, the Bash setup script collects the values directly from the controlling terminal (/dev/tty) before starting the Python helper. The Indexer password is entered visibly; the Telegram bot token remains hidden. If your SSH client does not allocate a PTY, download the bootstrap to a file and execute it so stdin remains attached to the terminal:
+The script sends a test message before creating OpenSearch resources. Since manager-install.sh is normally run through a pipe, the Bash setup script collects the values directly from the controlling terminal (/dev/tty) before starting the Python helper. The Indexer password and Telegram bot token are both entered visibly. If your SSH client does not allocate a PTY, download the bootstrap to a file and execute it so stdin remains attached to the terminal:
 
     curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh -o /tmp/manager-install.sh
     sudo bash /tmp/manager-install.sh --telegram
