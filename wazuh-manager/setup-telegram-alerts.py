@@ -313,7 +313,10 @@ def _configure_channel(api: OpenSearchAPI, bot_token: str) -> str:
         )
 
     endpoint = f"{NOTIFICATIONS_ENDPOINT}/configs"
-    existing = api.request(f"{endpoint}?config_id={CHANNEL_ID}")
+    # List configurations and filter locally. On some supported Indexer
+    # versions, GET /configs?config_id=<missing-id> returns HTTP 404 instead
+    # of an empty config_list, which is normal on first-time installation.
+    existing = api.request(endpoint)
     config = build_channel_config(bot_token)
     configs = existing.get("config_list", [])
     existing_channel = next(
