@@ -81,7 +81,7 @@ Set-ExecutionPolicy Bypass -Scope Process -Force; $p="$env:TEMP\vm-security-unin
 
 Add -RemoveWazuhAgent to uninstall the Wazuh Agent as well, or -RemoveLogs to remove the local deployment logs. Microsoft Defender and its settings are left unchanged.
 
-After removing an Agent, remove its disconnected entry from the Wazuh Manager when appropriate. The Manager-side rules and groups are not removed by endpoint uninstallers.
+After removing an Agent, remove its disconnected entry from the Wazuh Manager when appropriate. Manager-side groups and shared settings are not removed. When keeping the Wazuh Agent, move it out of the project's endpoint group or update that group's shared settings centrally to stop project-specific collection.
 
 ## What is monitored?
 
