@@ -239,7 +239,7 @@ After installing the Manager rules, import the [Linux VM Security Dashboard](doc
 
 ### Configure Windows shared Agent settings on the Wazuh Manager
 
-Create the Windows group and copy its shared configuration on the Wazuh master:
+If the `windows-servers` group does not already exist, create it first. Then copy its shared configuration on the Wazuh master:
 
 ```bash
 sudo /var/ossec/bin/agent_groups -a -g windows-servers -q
