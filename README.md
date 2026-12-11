@@ -1,10 +1,10 @@
-# Linux VM Security Deployment
+# Cross-platform VM Security Deployment
 
 [![Validate deployment package](https://github.com/superlaser97/vm-security-deployment/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/superlaser97/vm-security-deployment/actions/workflows/validate.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey)
+![Platforms: Linux and Windows](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey)
 
-A modular deployment package that adds endpoint security monitoring and malware scanning to Linux virtual machines, with telemetry forwarded to an existing Wazuh environment.
+A modular endpoint security deployment package for Linux and Windows virtual machines, forwarding endpoint telemetry to an existing Wazuh environment. The Linux implementation uses ClamAV, Auditd and YARA; the separate Windows implementation prioritises Microsoft Defender Antivirus and native Windows security telemetry.
 
 > [!IMPORTANT]
 > **This repository does not install the central Wazuh platform.** You must already have a Wazuh Manager (or Manager load balancer) for endpoint reporting. Wazuh Indexer, Dashboard and distributed server-cluster deployment are outside the endpoint installer.
@@ -13,13 +13,16 @@ A modular deployment package that adds endpoint security monitoring and malware 
 
 | Component | Purpose |
 |---|---|
-| **Wazuh Agent** | Sends endpoint events and Auditd telemetry to your Wazuh Manager. |
-| **ClamAV + FreshClam** | Performs scheduled malware scans and updates ClamAV signatures. |
-| **Auditd** | Monitors baseline account, privilege, SSH and cron changes, with an optional enhanced activity profile. |
-| **YARA** | Scans configured paths against operator-supplied YARA rules. Optional metadata can enrich detections. |
-| **Event integration** | Writes scanner detections and scan errors as JSON for Wazuh collection. |
+| **Wazuh Agent** | Sends Linux and Windows endpoint telemetry to your existing Wazuh Manager. |
+| **Linux antivirus** | ClamAV + FreshClam performs scheduled malware scans and signature updates. |
+| **Windows antivirus** | Microsoft Defender Antivirus provides native real-time protection, scheduled maintenance scans and malware events. No additional antivirus is installed by default. |
+| **Linux auditing** | Auditd monitors account, privilege, SSH, cron and selected persistence changes. |
+| **Windows auditing** | Windows Security Auditing and Event Logs provide native account, logon, process and policy-change telemetry. Audit policy is managed through GPO/MDM or an approved endpoint policy. |
+| **YARA** | Used by the Linux scanner against operator-supplied rules. A Windows YARA integration is not part of the current Windows installer. |
+| **File integrity** | Wazuh FIM monitors selected Linux files and Windows files/registry locations. |
+| **Event integration** | Linux scanner detections/errors are emitted as JSON; Windows Defender events are collected from the native Defender Operational event channel. |
 
-The package configures a daily scan (default: **02:15 VM local time**), log rotation and post-installation checks. Its deployment scripts are designed to avoid unnecessary package operations, file rewrites and service restarts when the managed configuration is already current.
+The Linux deployment configures a daily ClamAV/YARA scan (default: **02:15 VM local time**), log rotation and post-installation checks. Windows uses Defender's built-in real-time protection and maintenance scanning; the Windows deployment does not add a second antivirus scheduler unless an administrator explicitly requests a daily quick-scan time.
 
 ## How the pieces fit together
 
@@ -41,35 +44,60 @@ flowchart LR
     AUDITLOG --> AGENT
   end
 
+  subgraph WIN["Protected Windows VM"]
+    DEF["Microsoft Defender Antivirus"]
+    WEVT["Defender Operational + Windows Event Logs"]
+    WAFIM["Wazuh FIM: selected files and registry"]
+    WAGENT["Wazuh Agent"]
+    DEF --> WEVT
+    WEVT --> WAGENT
+    WAFIM --> WAGENT
+  end
+
   RULES["Project rules and shared Agent configuration"] --> MANAGER["Existing Wazuh Manager"]
   AGENT -->|"Endpoint telemetry"| MANAGER
   MANAGER --> INDEXER["Wazuh Indexer"]
   INDEXER --> DASH["Wazuh Dashboard"]
 ```
 
-The Manager-side rules and shared Agent configuration are supplied separately in `wazuh-manager/`. In a distributed Wazuh deployment, apply them on the master as described below; do not manually copy synchronised files to workers.
+The Manager-side rules and operating-system-specific shared Agent configurations are supplied separately in `wazuh-manager/`. Apply configuration on the Wazuh master; the cluster synchronises shared group configuration to workers. Do not manually copy synchronised files to workers.
 
 ## Choose your starting point
 
 | Your task | Start here |
 |---|---|
-| Protect a Linux VM that reports to an existing Wazuh Manager | [Endpoint quick start](#endpoint-quick-start) |
+| Protect a Linux VM that reports to an existing Wazuh Manager | [Linux endpoint quick start](#linux-endpoint-quick-start) |
+| Protect a Windows VM using Microsoft Defender and Wazuh | [Windows endpoint quick start](#windows-endpoint-quick-start) |
 | Install this project's custom rules and shared Agent configuration | [Wazuh Manager integration](#wazuh-manager-integration) |
 | Build a distributed Wazuh environment | [Wazuh server cluster setup](docs/wazuh-server-cluster-setup.md) |
-| Understand the enhanced Auditd and YARA detections | [Detection profiles](docs/detection-profiles.md) |
+| Understand Linux Auditd/YARA and Windows Defender integration | [Detection profiles](docs/detection-profiles.md) |
 | Review software sources, compatibility and maintenance | [Dependencies and maintenance](docs/dependencies-and-maintenance.md) |
 | See every custom rule ID and alert level | [Wazuh rule reference](docs/rule-reference.md) |
 
-## Before you install
+## Windows endpoint implementation
+
+The Windows implementation is maintained separately from the Linux scripts in the `feature/windows-native-defender` branch and [draft pull request #2](https://github.com/superlaser97/vm-security-deployment/pull/2). It uses Microsoft Defender Antivirus, Windows Event Channels, Wazuh Syscollector and Wazuh FIM. It does not install ClamAV or Sysmon by default. Review [Windows endpoint implementation](windows/README.md) for deployment instructions and current limitations.
+
+## Linux endpoint prerequisites
 
 - An existing Wazuh 4.x Manager or load-balancer address that the endpoint can reach.
 - Root or `sudo` access on the Linux endpoint.
 - Git and network access to the required operating-system and Wazuh package repositories, plus ClamAV signature update services.
 - A compatible Wazuh Agent version. A fresh installation uses the available Wazuh 4.x Agent package unless you pin `WAZUH_AGENT_VERSION` in the configuration.
 
-The deployment script currently accepts Ubuntu 22.04/24.04, Debian 12/13, Rocky Linux 9, AlmaLinux 9 and RHEL 9. Package availability and repository behaviour can vary; validate the exact OS image and Wazuh version in a disposable VM before wider deployment.
+The Linux deployment script currently accepts Ubuntu 22.04/24.04, Debian 12/13, Rocky Linux 9, AlmaLinux 9 and RHEL 9. Package availability and repository behaviour can vary; validate the exact OS image and Wazuh version in a disposable VM before wider deployment.
 
-## Endpoint quick start
+## Windows endpoint prerequisites
+
+- 64-bit Windows 10/11 or Windows Server 2016, 2019, 2022 or 2025.
+- Windows PowerShell 5.1 or later, run as Administrator.
+- Network access to the Wazuh Manager/load balancer on TCP 1514 (agent reporting) and TCP 1515 (enrollment), plus HTTPS access to the official Wazuh package repository for a fresh Agent installation.
+- Microsoft Defender Antivirus installed and available. The installer checks its status and does not override third-party antivirus, passive mode, tamper protection, Group Policy or MDM settings.
+- A Wazuh Manager 4.x deployment with a `windows-servers` agent group created before enrollment.
+
+The Windows installer currently supports Windows 10/11 and Windows Server 2016 or later on 64-bit systems. See [Windows endpoint implementation](windows/README.md) for details.
+
+## Linux endpoint quick start
 
 Run these commands on the **Linux VM you want to protect**.
 
@@ -124,9 +152,22 @@ curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment
 
 </details>
 
-## Configuration
+## Windows endpoint quick start
 
-The main endpoint settings are in `config/deployment.conf`. The command-line `--manager` value takes precedence over `WAZUH_MANAGER` in that file.
+Run an elevated Windows PowerShell 5.1 session on the VM:
+
+```powershell
+git clone https://github.com/superlaser97/vm-security-deployment.git
+cd vm-security-deployment
+Set-ExecutionPolicy -Scope Process Bypass
+.\windows\deploy.ps1 -Manager \"wazuh-manager.example.internal\"
+```
+
+The installer checks the Windows/Defender state, downloads the official Wazuh Agent MSI, validates its Authenticode signature and enrolls a new Agent in `windows-servers`. Existing Agent installations are not silently re-enrolled or repointed. The default Windows profile uses Defender events and selected FIM paths/registry keys; it does not install ClamAV or Sysmon. Full instructions and limitations are in [windows/README.md](windows/README.md).
+
+## Linux configuration
+
+The Linux endpoint settings are in `config/deployment.conf`. The command-line `--manager` value takes precedence over `WAZUH_MANAGER` in that file. Windows deployment parameters are passed to `windows/deploy.ps1`; see [Windows endpoint implementation](windows/README.md).
 
 | Setting | Default | Description |
 |---|---|---|
@@ -196,6 +237,20 @@ The JSON rules inherit from Wazuh's built-in JSON parent rule `86600`; Auditd ru
 
 After installing the Manager rules, import the [Linux VM Security Dashboard](docs/dashboard-setup.md) to get alert KPI cards, charts, endpoint/rule breakdowns and a recent-alert table under **Explore → Dashboards**.
 
+### Configure Windows shared Agent settings on the Wazuh Manager
+
+If the `windows-servers` group does not already exist, create it first. Then copy its shared configuration on the Wazuh master:
+
+```bash
+sudo /var/ossec/bin/agent_groups -a -g windows-servers -q
+sudo install -d -o wazuh -g wazuh -m 0750 /var/ossec/etc/shared/windows-servers
+sudo install -o wazuh -g wazuh -m 0640 windows/agent.conf /var/ossec/etc/shared/windows-servers/agent.conf
+sudo /var/ossec/bin/verify-agent-conf -f /var/ossec/etc/shared/windows-servers/agent.conf
+sudo systemctl restart wazuh-manager
+```
+
+Use your normal Manager change procedure and verify the service after restart. The configuration collects Microsoft Defender Operational events and enables selected Windows FIM locations. Wazuh's built-in Windows Defender rules are used; the Linux `apply-manager-config.sh` does not install or modify Windows rules.
+
 ## Verification and logs
 
 On an installed endpoint, check the main services:
@@ -230,6 +285,19 @@ sudo ./tests/test-endpoint.sh --emit-test-event
 
 The Manager's `test-rules.sh` uses synthetic events to check rule matching. It does not prove that a live endpoint can reach the Manager or that end-to-end event delivery is working.
 
+### Windows endpoint verification
+
+Run in an elevated PowerShell session:
+
+```powershell
+Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 20
+Get-Service WazuhSvc
+Get-Content "$env:ProgramFiles(x86)\ossec-agent\ossec.log" -Tail 50
+```
+
+See [Windows endpoint implementation](windows/README.md) for on-demand scan and event collection checks.
+
 ## Tests and CI
 
 From the repository root, the offline test suite includes:
@@ -238,15 +306,17 @@ From the repository root, the offline test suite includes:
 python3 tests/test-scanner.py
 python3 tests/test-rule-files.py
 python3 tests/test-deployment-config.py
+python3 tests/test-windows-package.py
 bash tests/test-idempotency.sh
 ```
 
-GitHub Actions also checks Python and shell syntax and runs these validation tests on pushes and pull requests. See the [validation workflow](.github/workflows/validate.yml).
+GitHub Actions also checks Python and shell syntax, Linux scanner/rule tests, Dashboard saved objects and the Windows package structure on pushes and pull requests. See the [validation workflow](.github/workflows/validate.yml).
 
 ## Scope and operational notes
 
-- This project deploys endpoint components and supplies optional Manager-side rules/shared configuration. It does **not** install Wazuh Manager, Indexer, Dashboard or a load balancer.
-- YARA rules are operator-supplied; no third-party signatures are downloaded automatically.
+- This project deploys Linux and Windows endpoint components and supplies optional Manager-side rules/shared configuration. It does **not** install Wazuh Manager, Indexer, Dashboard or a load balancer.
+- YARA rules are operator-supplied for the Linux implementation; no third-party signatures are downloaded automatically. A Windows YARA integration is not included in the current Windows installer.
+- Windows uses Microsoft Defender Antivirus and native Defender events. The project does not install ClamAV or Sysmon on Windows by default.
 - Scans can consume CPU, memory and disk I/O. Tune paths and schedule for the VM workload.
 - Auditd rules are a starter monitoring policy, not a complete compliance profile.
 - Clean scan completions are written to operational logs, not sent as Wazuh alerts. An empty operator-managed YARA rules directory is logged as a warning, not raised as a recurring Wazuh incident. A missing configured scan path produces a scanner coverage error and a non-zero scan exit status.
@@ -256,11 +326,12 @@ GitHub Actions also checks Python and shell syntax and runs these validation tes
 
 ## Documentation
 
-- [Wazuh server cluster setup](docs/wazuh-server-cluster-setup.md) — distributed indexer, Manager master/workers, dashboard, load balancer, certificates, ports and validation.
+- [Wazuh server cluster setup](docs/wazuh-server-cluster-setup.md) — distributed indexer, Manager master/workers, dashboard, load balancer, certificates, ports, Linux/Windows endpoint onboarding and validation.
 - [Detection profiles](docs/detection-profiles.md) — enhanced Auditd monitoring, YARA metadata, rule behaviour and tuning.
 - [Wazuh rule reference](docs/rule-reference.md) — project rule IDs, descriptions and alert levels.
 - [Dashboard setup](docs/dashboard-setup.md) — import the pre-filtered Linux VM Security dashboard and saved searches.
-- [Dependencies and maintenance](docs/dependencies-and-maintenance.md) — package sources, dependencies, version compatibility, updates, rollback and maintenance.
+- [Dependencies and maintenance](docs/dependencies-and-maintenance.md) — Linux/Windows software sources, dependencies, version compatibility, updates, rollback and maintenance.
+- [Windows endpoint implementation](windows/README.md) — Defender-first deployment, Wazuh configuration, verification and current limitations.
 
 ## License
 

@@ -1,6 +1,6 @@
 # Wazuh Rule Reference
 
-This page lists the custom Wazuh rules supplied by Linux VM Security Deployment. The Manager helper installs the base rules and whichever optional profiles are enabled in `wazuh-manager/profiles.conf`.
+This page lists the **custom Linux Wazuh rules** supplied by this repository. The Manager helper installs the Linux base rules and whichever optional Linux profiles are enabled in `wazuh-manager/profiles.conf`. Windows Defender detections use Wazuh's built-in rules and are documented separately below; this repository currently adds no Windows-specific custom rule IDs.
 
 Rule IDs are project-local identifiers. Check for conflicts with rules already installed or maintained locally on your Wazuh Manager before deployment; the helper validates incoming IDs against the Manager's installed rules.
 
@@ -55,9 +55,15 @@ These rules are enabled by `ENABLE_YARA_METADATA_PROFILE=true` in both endpoint 
 
 The endpoint scanner reads the YARA rule metadata field `severity` (or `risk`). Missing or unrecognised severity is normalised to `high`, avoiding a silent severity downgrade. Metadata can also include description, author, reference and MITRE information.
 
+## Windows built-in Defender rules
+
+The Windows implementation collects the `Microsoft-Windows-Windows Defender/Operational` event channel. Wazuh's built-in Windows Defender rules are defined in the 62100–62599 range in `0600-win-wdefender_rules.xml`. These IDs belong to the Wazuh ruleset, not to this project. The Windows Agent configuration and deployment instructions are in [windows/README.md](../windows/README.md).
+
+The default Windows package does not install ClamAV, Auditd or Sysmon and does not create a second custom Defender rule set. If the built-in rules do not expose a field or detection required by the operating environment, add a narrowly scoped custom rule only after reviewing the actual event structure and testing it with `wazuh-logtest`.
+
 ## Validation
 
-On the Wazuh master, after applying the selected profiles, run:
+For the custom Linux rules, on the Wazuh master after applying the selected profiles, run:
 
 ```bash
 cd /opt/vm-security-deployment/wazuh-manager

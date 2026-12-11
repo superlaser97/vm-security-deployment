@@ -1,10 +1,10 @@
-# Linux VM Security Dashboard
+# Linux VM Security Dashboard and Windows Event Visibility
 
 This repository includes an importable saved-object package:
 
 `wazuh-dashboard/linux-vm-security-dashboard.ndjson`
 
-It creates a **Linux VM Security** dashboard with ten visualizations and a recent-alert table. The existing filtered searches remain separate saved objects for deeper investigation.
+It creates a **Linux VM Security** dashboard with ten visualizations and a recent-alert table. These saved objects use this project's Linux rule IDs and Linux Auditd/ClamAV/YARA fields. They do not currently form a unified Linux/Windows dashboard.
 
 **Dashboard widgets**
 
@@ -24,6 +24,14 @@ It creates a **Linux VM Security** dashboard with ten visualizations and a recen
 
 The separate saved searches cover malware detections, Auditd activity, scanner errors, all security alerts and integration-test events. The integration-test search is not embedded in the operational dashboard.
 The dashboard defaults to the **last 24 hours**. A separate saved search for integration-test events is included but is not embedded in the operational dashboard.
+
+## Windows endpoint visibility
+
+Windows endpoints use Microsoft Defender Antivirus and send the `Microsoft-Windows-Windows Defender/Operational` event channel to Wazuh when the Windows shared Agent configuration is applied. Wazuh's built-in Windows Defender rules (rule IDs 62100–62599 in the current ruleset documentation) classify those events; these are Wazuh rules, not custom rules supplied by this repository. See [Wazuh Windows Defender log collection](https://documentation.wazuh.com/current/user-manual/capabilities/malware-detection/win-defender-logs-collection.html).
+
+The **Linux VM Security** saved-object package filters on `rule.groups: linux_security` and project Linux rule IDs. It therefore does not count Windows Defender detections. To investigate Windows detections, use Wazuh Security events/Discover with the `wazuh-alerts-*` index and filter on the Windows Defender rule range or the relevant Defender event fields. Windows software and hotfix inventory is available through Wazuh Vulnerability Detection/IT Hygiene, not through this Linux-specific saved-object package.
+
+A unified cross-platform dashboard is not included in this package yet. Do not interpret an empty Linux malware or Auditd panel as evidence that Windows telemetry is missing.
 
 ## Prerequisites
 
@@ -71,7 +79,7 @@ A separate saved search named **Linux VM Security - Integration test events** is
 - Scanner errors appear as rule `100502`.
 - Integration-test events are excluded from the main dashboard but can be found using the separate saved search.
 
-The visualizations and table show indexed Wazuh alerts, not raw events. An event appears only after collection, rule matching, alert generation and indexing. The dashboard uses `timestamp` as its time field and restores the last-24-hours range when opened.
+The Linux visualizations and table show indexed Wazuh alerts, not raw events. An event appears only after collection, rule matching, alert generation and indexing. The dashboard uses `timestamp` as its time field and restores the last-24-hours range when opened. This dashboard does not aggregate the built-in Windows Defender rule set.
 
 ## Troubleshooting
 
@@ -90,6 +98,10 @@ Open the Wazuh application to initialise its default alerts index pattern, then 
 **The imported panels do not reflect a rule change**
 
 The saved searches filter by this project's rule IDs. If rule IDs change, update the panel queries and regenerate/import the saved-object package.
+
+**Windows Defender alerts are absent from the Linux VM Security dashboard**
+
+This is expected: the dashboard filters on the `linux_security` rule group. Verify the Windows Agent is collecting `Microsoft-Windows-Windows Defender/Operational`, confirm a Defender event is present in the Wazuh alerts index, and investigate it using Wazuh's built-in Windows Defender rules. Do not add Windows event records to the Linux `linux_security` filter merely to make the chart non-empty.
 
 ## Compatibility
 
