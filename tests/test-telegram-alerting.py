@@ -6,7 +6,7 @@ import importlib.util
 import io
 import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "wazuh-manager" / "setup-telegram-alerts.py"
@@ -32,6 +32,46 @@ class TelegramAlertingConfigTests(unittest.TestCase):
             telegram_block.index('prompt_tty INDEXER_URL'),
         )
         self.assertIn('python3 "$BASE_DIR/setup-telegram-alerts.py"', telegram_block)
+
+    def test_missing_notification_channel_is_created_on_first_run(self) -> None:
+        api = Mock()
+        api.request.side_effect = [
+            {"allowed_config_type_list": ["webhook"]},
+            {"config_list": []},
+            {"config_id": MODULE.CHANNEL_ID},
+        ]
+
+        result = MODULE._configure_channel(api, "123456:token-value")
+
+        self.assertEqual(result, MODULE.CHANNEL_ID)
+        self.assertEqual(api.request.call_count, 3)
+        self.assertEqual(
+            api.request.call_args_list[1].args[0],
+            f"{MODULE.NOTIFICATIONS_ENDPOINT}/configs",
+        )
+        create_call = api.request.call_args_list[2]
+        self.assertEqual(create_call.args[0], f"{MODULE.NOTIFICATIONS_ENDPOINT}/configs")
+        self.assertEqual(create_call.kwargs["method"], "POST")
+        self.assertEqual(create_call.kwargs["payload"]["config_id"], MODULE.CHANNEL_ID)
+        self.assertEqual(
+            create_call.kwargs["payload"]["config"],
+            MODULE.build_channel_config("123456:token-value"),
+        )
+
+    def test_existing_notification_channel_is_left_unchanged(self) -> None:
+        config = MODULE.build_channel_config("123456:token-value")
+        api = Mock()
+        api.request.side_effect = [
+            {"allowed_config_type_list": ["webhook"]},
+            {"config_list": [{"config_id": MODULE.CHANNEL_ID, "config": config}]},
+        ]
+
+        result = MODULE._configure_channel(api, "123456:token-value")
+
+        self.assertEqual(result, MODULE.CHANNEL_ID)
+        self.assertEqual(api.request.call_count, 2)
+        self.assertEqual(api.request.call_args_list[1].args[0],
+                         f"{MODULE.NOTIFICATIONS_ENDPOINT}/configs")
 
     def test_channel_config_is_a_webhook_destination(self) -> None:
         config = MODULE.build_channel_config("123456:token-value")
