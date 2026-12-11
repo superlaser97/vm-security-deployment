@@ -87,7 +87,7 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         )
 
     def test_terminal_prompt_uses_tty_stdin_when_available(self) -> None:
-        fake_stdin = io.StringIO("https://indexer.example:9200\\n")
+        fake_stdin = io.StringIO("https://indexer.example:9200" + chr(10))
         fake_stdin.isatty = lambda: True
         with patch.object(MODULE.sys, "stdin", fake_stdin):
             with patch("builtins.open", side_effect=AssertionError("should not open /dev/tty")):
