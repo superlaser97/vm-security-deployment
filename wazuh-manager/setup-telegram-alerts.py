@@ -131,18 +131,38 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
 
 
 def tty_input(prompt: str, default: str = "") -> str:
-    """Read a prompt from the controlling terminal (works with curl | sudo bash)."""
+    """Read from stdin when it is a TTY, otherwise use the controlling terminal.
+
+    The bootstrap is commonly invoked as curl | sudo bash, which means stdin is
+    the installer pipe rather than the user's terminal. In that case /dev/tty
+    is used. When the script is downloaded and executed as a file, stdin can
+    remain the terminal and is used directly.
+    """
+    prompt_text = prompt
+    if default:
+        prompt_text += f" [{default}]"
+    prompt_text += ": "
+
     try:
-        with open("/dev/tty", "r+", encoding="utf-8") as tty:
-            tty.write(prompt)
-            if default:
-                tty.write(f" [{default}]")
-            tty.write(": ")
-            tty.flush()
-            value = tty.readline().rstrip("\r\n")
+        if sys.stdin.isatty():
+            value = input(prompt_text)
+        else:
+            with open("/dev/tty", "r+", encoding="utf-8") as tty:
+                tty.write(prompt_text)
+                tty.flush()
+                value = tty.readline().rstrip("\\r\\n")
     except OSError as exc:
+        reason = getattr(exc, "strerror", None) or str(exc)
         raise SetupError(
-            "Telegram setup is interactive. Run manager-install.sh from a terminal."
+            "Cannot access an interactive terminal (/dev/tty): "
+            f"{reason}. This usually means the SSH session has no allocated PTY. "
+            "Reconnect with a PTY, or download manager-install.sh to a file and run "
+            "it with sudo bash so standard input remains attached to your terminal."
+        ) from exc
+    except EOFError as exc:
+        raise SetupError(
+            "No input was received from the terminal. Run the Manager installer "
+            "from an interactive SSH session with a PTY."
         ) from exc
     return value or default
 
@@ -151,8 +171,10 @@ def prompt_secret(prompt: str) -> str:
     try:
         value = getpass.getpass(prompt)
     except (EOFError, OSError) as exc:
+        reason = getattr(exc, "strerror", None) or str(exc)
         raise SetupError(
-            "Could not read a secret from the terminal. Run manager-install.sh interactively."
+            "Could not read a hidden value from the terminal: "
+            f"{reason}. Use an interactive SSH session with a PTY."
         ) from exc
     return value.strip()
 
