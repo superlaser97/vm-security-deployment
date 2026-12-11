@@ -5,7 +5,6 @@ umask 027
 
 REMOVE_AGENT=false
 REMOVE_LOGS=false
-MANAGER_BACKUP=false
 
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
@@ -52,6 +51,7 @@ remove_tree() {
 
 # These names are reserved for this project.
 remove_file /etc/cron.d/linux-security-daily-scan
+remove_file /etc/cron.d/clamav-freshclam-update
 remove_file /etc/logrotate.d/linux-security
 remove_file /etc/audit/rules.d/50-linux-security.rules
 remove_file /etc/audit/rules.d/60-linux-security-enhanced.rules
@@ -87,6 +87,10 @@ fi
 
 if [[ "$REMOVE_LOGS" == true ]]; then
   remove_tree /var/log/linux-security
+  remove_tree /var/log/linux-security-deployment
+  remove_file /var/log/clamav/daily-scan.log
+  remove_file /var/log/clamav/freshclam-update.log
+  remove_file /var/log/yara/daily-scan.log
 else
   log "Security logs retained under /var/log/linux-security."
 fi
