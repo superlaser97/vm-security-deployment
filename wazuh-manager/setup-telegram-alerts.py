@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import getpass
 import json
+import os
 import re
 import ssl
 import sys
@@ -160,26 +161,37 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
 
 
 def tty_input(prompt: str, default: str = "") -> str:
-    """Read from stdin when it is a TTY, otherwise use the controlling terminal.
+    """Read a prompt without buffered read/write switching on the controlling TTY.
 
-    The bootstrap is commonly invoked as curl | sudo bash, which means stdin is
-    the installer pipe rather than the user's terminal. In that case /dev/tty
-    is used. When the script is downloaded and executed as a file, stdin can
-    remain the terminal and is used directly.
+    The bootstrap is commonly invoked as curl | sudo bash, so stdin is the
+    installer pipe rather than the user's terminal. Opening /dev/tty with
+    Python's buffered r+ mode is unsafe here: switching that non-seekable
+    character device from write to read can raise "File or stream is not
+    seekable". Use its file descriptor directly instead.
     """
     prompt_text = prompt
     if default:
         prompt_text += f" [{default}]"
     prompt_text += ": "
 
+    fd: int | None = None
     try:
         if sys.stdin.isatty():
             value = input(prompt_text)
         else:
-            with open("/dev/tty", "r+", encoding="utf-8") as tty:
-                tty.write(prompt_text)
-                tty.flush()
-                value = tty.readline().rstrip("\r\n")
+            fd = os.open("/dev/tty", os.O_RDWR | getattr(os, "O_NOCTTY", 0))
+            if not os.isatty(fd):
+                raise OSError("the controlling device is not a TTY")
+            os.write(fd, prompt_text.encode("utf-8"))
+            entered = bytearray()
+            while True:
+                character = os.read(fd, 1)
+                if not character:
+                    raise EOFError
+                if character in (b"\\n", b"\\r"):
+                    break
+                entered.extend(character)
+            value = entered.decode("utf-8")
     except OSError as exc:
         reason = getattr(exc, "strerror", None) or str(exc)
         raise SetupError(
@@ -193,8 +205,10 @@ def tty_input(prompt: str, default: str = "") -> str:
             "No input was received from the terminal. Run the Manager installer "
             "from an interactive SSH session with a PTY."
         ) from exc
+    finally:
+        if fd is not None:
+            os.close(fd)
     return value or default
-
 
 def prompt_secret(prompt: str) -> str:
     try:
