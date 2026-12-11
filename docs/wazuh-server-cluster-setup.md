@@ -329,7 +329,7 @@ sudo ./deploy.sh --manager wazuh-agent-lb.example.internal
 Windows endpoint example, from an elevated PowerShell session:
 
 ~~~~powershell
-.\\windows\\deploy.ps1 -Manager "wazuh-agent-lb.example.internal"
+.\windows\deploy.ps1 -Manager "wazuh-agent-lb.example.internal"
 ~~~~
 
 Deploy HAProxy or an equivalent TCP load balancer on a separate VM or highly available pair. Configure:
