@@ -1,14 +1,12 @@
 # Wazuh Manager Setup
 
-This package provides a one-command setup for adding project-specific rules and endpoint groups to an **existing** Wazuh Manager. It does not install Wazuh Manager, Indexer, Dashboard or a load balancer.
+This package provides a one-command setup for adding project-specific rules and endpoint groups to an existing Wazuh Manager. It does not install Wazuh Manager, Indexer, Dashboard or a load balancer.
 
 ## Recommended setup
 
 Run once on the Wazuh Manager master as root:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s --
-```
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s --
 
 By default this:
 
@@ -23,19 +21,29 @@ In a Wazuh cluster, run this on the master only. Shared Agent configuration is s
 
 Use a different group name:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --linux-group linux-vms --windows-group windows-vms
-```
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --linux-group linux-vms --windows-group windows-vms
 
 When you choose custom group names, use the same names during endpoint installation: Linux accepts --group linux-vms; Windows accepts -AgentGroup "windows-vms".
 
 Configure one platform only:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --skip-windows
-```
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --skip-windows
 
 Use --skip-linux to configure the Windows group only. Use --ref to select a reviewed branch, tag or commit.
+
+## Optional Telegram notifications
+
+Add --telegram to configure Telegram delivery for critical Wazuh alerts:
+
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --telegram
+
+The script prompts interactively for the Indexer HTTPS URL, an Indexer API account, the Indexer CA certificate (or system trust), Telegram bot token, chat ID and an optional Telegram forum topic ID. It sends a test message before creating or updating anything in OpenSearch.
+
+The setup creates a Notifications custom-webhook channel and a one-minute query-level Alerting monitor over wazuh-alerts-*. The monitor sends alerts with Wazuh rule.level >= 12 and includes the agent name, agent IP, rule ID, level, description and timestamp. This is based on Wazuh rule level, not the CVSS score shown in Vulnerability Detection. The monitor includes the repository's default ClamAV and YARA detection rules, which use level 12 or higher.
+
+The setup does not install or upgrade Wazuh, OpenSearch or Dashboard. It stores the bot token in the OpenSearch Notifications channel URL, where Indexer administrators can access it. Restrict access to trusted administrators. The normal Manager setup remains unchanged unless --telegram is supplied.
+
+For API permissions, use an Indexer account allowed to manage Notifications channels, Alerting monitors and read wazuh-alerts-*. See the Telegram notifications guide in the docs folder for full setup notes.
 
 ## Requirements
 
