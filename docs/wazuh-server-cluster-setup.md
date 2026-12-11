@@ -4,7 +4,7 @@
 **Worked version:** Wazuh 4.14.11  
 **Applies to:** A distributed deployment using a Wazuh server master/worker cluster, a Wazuh indexer cluster, a Wazuh dashboard, and an agent-facing load balancer.
 
-This guide expands the Wazuh central-component setup for this repository. It is a deployment runbook, not an installer: **this repository installs the Linux endpoint security package and supplies custom Wazuh rules/shared agent configuration. It does not install the Wazuh server, indexer, dashboard, or load balancer.**
+This guide expands the Wazuh central-component setup for this repository. It is a deployment runbook, not an installer: **this repository supplies separate Linux and Windows endpoint implementations plus Manager-side rules/shared Agent configuration. It does not install the Wazuh server, indexer, dashboard, or load balancer.**
 
 Use the official Wazuh installation assistant for the central components. The examples below assume Ubuntu/Debian-style hosts and use the currently documented Wazuh 4.14 installation assistant. Adapt the package prerequisites and repository commands when using an RPM-based distribution.
 
@@ -67,6 +67,8 @@ Apply firewall rules between specific source and destination networks. Do not ex
 |---|---|---|---|
 | Linux endpoints | Agent load balancer | TCP 1514 | Agent event/reporting connection |
 | Linux endpoints | Agent load balancer | TCP 1515 | Agent enrollment |
+| Windows endpoints | Agent load balancer | TCP 1514 | Wazuh Agent event/reporting connection |
+| Windows endpoints | Agent load balancer | TCP 1515 | Wazuh Agent enrollment |
 | Agent load balancer | Wazuh master/workers | TCP 1514, 1515 | Forward agent reporting/enrollment |
 | Wazuh workers | Wazuh master | TCP 1516 | Wazuh server cluster communication |
 | Wazuh server nodes | Wazuh indexer nodes | TCP 9200 | Filebeat and indexer API traffic |
@@ -310,13 +312,25 @@ https://documentation.wazuh.com/current/installation-guide/wazuh-dashboard/insta
 
 ## 9. Configure an agent-facing load balancer
 
-The endpoint deployment command should point to one stable DNS name or virtual IP, not directly to a particular Wazuh worker:
+Linux and Windows endpoint deployment should point to one stable DNS name or virtual IP, not directly to a particular Wazuh worker. Both Agent platforms use TCP 1514 for reporting and TCP 1515 for enrollment:
 
 ~~~~bash
 sudo ./deploy.sh --manager wazuh-agent-lb.example.internal
 ~~~~
 
 For the one-line endpoint installer, use the same address with --manager.
+
+Linux endpoint example:
+
+~~~~bash
+sudo ./deploy.sh --manager wazuh-agent-lb.example.internal
+~~~~
+
+Windows endpoint example, from an elevated PowerShell session:
+
+~~~~powershell
+.\\windows\\deploy.ps1 -Manager "wazuh-agent-lb.example.internal"
+~~~~
 
 Deploy HAProxy or an equivalent TCP load balancer on a separate VM or highly available pair. Configure:
 - TCP 1515 for enrollment.
@@ -421,13 +435,13 @@ The ruleset synchronisation endpoint reports synchronisation of the user-defined
 
 ### Endpoint connectivity
 
-Once the Wazuh server and load balancer are ready, deploy the repository to a test Linux endpoint:
+Once the Wazuh server and load balancer are ready, deploy the repository to one Linux and one Windows test endpoint:
 
 ~~~~bash
 sudo ./deploy.sh --manager wazuh-agent-lb.example.internal
 ~~~~
 
-Confirm:
+For Linux, confirm:
 - The endpoint's Wazuh Agent service is active.
 - The Agent reports connected.
 - The endpoint is visible in the Wazuh dashboard.
@@ -436,7 +450,36 @@ Confirm:
 - A harmless test event is received and decoded by the Manager.
 - The expected custom Wazuh rule ID is triggered by the appropriate synthetic/test input.
 
+For a Windows endpoint, also verify Defender status and local event collection:
+
+~~~~powershell
+Get-MpComputerStatus | Select-Object AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureLastUpdated
+Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 10
+Get-Service WazuhSvc
+~~~~
+
+The Windows CI test checks package structure and Manager XML only; it does not replace testing a live Windows endpoint.
+
 Do not use live malware to validate the pipeline. Use the repository's harmless synthetic-event tests and Wazuh's wazuh-logtest tool.
+
+### Windows endpoint connectivity
+
+From an elevated PowerShell session on a Windows pilot endpoint, confirm that the load balancer is reachable:
+
+~~~~powershell
+Test-NetConnection wazuh-agent-lb.example.internal -Port 1514
+Test-NetConnection wazuh-agent-lb.example.internal -Port 1515
+Get-Service WazuhSvc
+~~~~
+
+The Windows Agent uses the same endpoint-facing ports as Linux. Confirm the Windows Agent is enrolled in the `windows-servers` group and that the endpoint appears in the Wazuh dashboard. To confirm Defender collection locally, run:
+
+~~~~powershell
+Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 10
+Get-Content "$env:ProgramFiles(x86)\\ossec-agent\\ossec.log" -Tail 50
+~~~~
+
+On the Manager, confirm the `windows-servers` shared `agent.conf` contains the Defender Operational event-channel collector and that the Windows Agent has received the shared configuration. Windows software and installed-hotfix inventory is provided by Syscollector and feeds Vulnerability Detection; this does not require a custom Windows rule installation.
 
 ## 12. Install this repository's custom Wazuh rules on the cluster
 
@@ -517,7 +560,25 @@ sudo ./apply-manager-config.sh linux-servers 001
 
 The endpoint installer cannot change a Manager-side group assignment itself. Agent name changes require the approved re-enrollment process.
 
-### 12.6 Run the synthetic rule tests
+### 12.6 Configure Windows shared Agent settings
+
+The Linux `apply-manager-config.sh` helper installs only the Linux Auditd/YARA rules and the Linux shared Agent configuration. Do not use that helper to deploy Windows configuration.
+
+On the Wazuh master, create the Windows endpoint group and install the Windows shared configuration:
+
+~~~~bash
+sudo /var/ossec/bin/agent_groups -a -g windows-servers -q
+sudo install -d -o wazuh -g wazuh -m 0750 /var/ossec/etc/shared/windows-servers
+sudo install -o wazuh -g wazuh -m 0640 windows/agent.conf /var/ossec/etc/shared/windows-servers/agent.conf
+sudo /var/ossec/bin/verify-agent-conf -f /var/ossec/etc/shared/windows-servers/agent.conf
+sudo systemctl restart wazuh-manager
+~~~~
+
+Run these commands from the repository root for the `windows/agent.conf` source path shown above. If you are in `/opt/vm-security-deployment/wazuh-manager`, use `windows/agent.conf` as the source. Confirm the group exists and Windows Agents are assigned to it. In a cluster, shared group configuration is synchronised from master to workers; do not copy it manually to worker nodes.
+
+This Windows group configuration collects Defender Operational events and enables the selected Windows FIM paths/registry keys. Wazuh's built-in Windows Defender rules are used; this repository does not install a custom Windows Defender ruleset.
+
+### 12.7 Run the synthetic Linux rule tests
 
 Remain in the same directory and run:
 
@@ -557,7 +618,9 @@ https://documentation.wazuh.com/current/user-manual/api/use-cases.html
 | Indexer nodes do not join | TCP 9300-9400 between indexers, discovery/seed addresses, cluster.initial_master_nodes, certificate node names/DNs, time synchronisation |
 | Filebeat cannot publish alerts | TCP 9200 from every server node to indexers, Filebeat hosts list, TLS CA/certificate paths, Filebeat keystore credentials |
 | Dashboard cannot load data | Dashboard-to-indexer TCP 9200, dashboard-to-Manager API TCP 55000, generated credentials and certificates |
-| Agent does not connect | Endpoint-to-load-balancer TCP 1514/1515, HAProxy backends, authd enrollment, Wazuh Agent log and connection state |
+| Linux Agent does not connect | Endpoint-to-load-balancer TCP 1514/1515, HAProxy backends, authd enrollment, Wazuh Agent log and connection state |
+| Windows Agent does not connect | Windows endpoint firewall/egress to TCP 1514/1515, HAProxy backends, `WazuhSvc` service, Manager/agent configuration, and `C:\\Program Files (x86)\\ossec-agent\\ossec.log` |
+| Windows Defender events missing | Defender Antivirus enabled/active, local Defender Operational channel has events, `windows-servers` group configuration is valid, Agent received shared config, and built-in Windows Defender rule IDs are enabled in the Manager ruleset |
 | Custom rules missing on a worker | Apply only on master, inspect cluster.log, query GET /cluster/ruleset/synchronization, verify no local worker edits are competing with master files |
 
 Useful service and log checks:
