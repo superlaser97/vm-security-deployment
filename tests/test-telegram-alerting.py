@@ -102,6 +102,28 @@ class TelegramAlertingConfigTests(unittest.TestCase):
                 with self.assertRaisesRegex(MODULE.SetupError, "allocated PTY"):
                     MODULE.tty_input("Indexer URL")
 
+    def test_missing_ca_key_usage_error_is_detected_specifically(self) -> None:
+        class LegacyCAError(Exception):
+            verify_code = 92
+
+        self.assertTrue(MODULE.is_missing_ca_key_usage_error(LegacyCAError()))
+        self.assertFalse(MODULE.is_missing_ca_key_usage_error(OSError("connection refused")))
+
+    def test_legacy_ca_compatibility_only_clears_strict_flag(self) -> None:
+        context = MODULE.ssl.create_default_context()
+        strict_flag = getattr(MODULE.ssl, "VERIFY_X509_STRICT", 0)
+        self.assertTrue(strict_flag)
+        context.verify_flags |= strict_flag
+        original_verify_mode = context.verify_mode
+        original_check_hostname = context.check_hostname
+
+        self.assertTrue(MODULE.disable_x509_strict(context))
+        self.assertFalse(context.verify_flags & strict_flag)
+        self.assertEqual(context.verify_mode, original_verify_mode)
+        self.assertEqual(context.check_hostname, original_check_hostname)
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, MODULE.ssl.CERT_REQUIRED)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
