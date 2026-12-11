@@ -73,6 +73,17 @@ class TelegramAlertingConfigTests(unittest.TestCase):
             )
         )
 
+    def test_existing_monitor_search_result_uses_nested_monitor_document(self) -> None:
+        monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890", "456")
+        hit = {"_id": "existing-monitor-id", "_source": {"monitor": monitor}}
+        source = hit["_source"].get("monitor", hit["_source"])
+        self.assertEqual(source["name"], MODULE.MONITOR_NAME)
+        self.assertTrue(
+            MODULE.monitor_matches_settings(
+                source, MODULE.CHANNEL_ID, "-1001234567890", "456"
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
