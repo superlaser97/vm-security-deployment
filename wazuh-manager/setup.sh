@@ -129,10 +129,46 @@ fi
 ROLLBACK_NEEDED=false
 if [[ "$DO_TELEGRAM" == true ]]; then
   log "Configuring Telegram notification channel and critical-alert monitor through the Wazuh Indexer API."
-  [[ -r /dev/tty ]] || fail "Telegram setup requires an interactive terminal. Reconnect with SSH PTY allocation enabled."
-  # The bootstrap is commonly invoked through curl | sudo bash, so script stdin
-  # is a pipe. Attach the helper directly to the controlling terminal instead.
-  python3 "$BASE_DIR/setup-telegram-alerts.py" < /dev/tty
+
+  # Collect setup values in Bash from the controlling terminal. This avoids
+  # Python input/getpass differences with SSH PTYs and curl | sudo bash.
+  if ! exec 3</dev/tty; then
+    fail "Telegram setup requires an interactive terminal. Reconnect with SSH PTY allocation enabled."
+  fi
+  prompt_tty() {
+    local target="$1" label="$2" default_value="${3-}" answer prompt
+    if [[ -n "$default_value" ]]; then
+      prompt="$label [$default_value]: "
+    else
+      prompt="$label: "
+    fi
+    printf '%s' "$prompt" >&2
+    IFS= read -r -u 3 answer || fail "Could not read '$label' from the terminal."
+    [[ -n "$answer" ]] || answer="$default_value"
+    printf -v "$target" '%s' "$answer"
+  }
+
+  DEFAULT_CA=""
+  [[ ! -r /etc/wazuh-indexer/certs/root-ca.pem ]] || DEFAULT_CA="/etc/wazuh-indexer/certs/root-ca.pem"
+  prompt_tty INDEXER_URL "Wazuh Indexer HTTPS URL" "https://localhost:9200"
+  prompt_tty INDEXER_USERNAME "Indexer API username" "admin"
+  prompt_tty INDEXER_PASSWORD "Indexer API password"
+  prompt_tty INDEXER_CA "Indexer CA certificate path (blank uses system trust)" "$DEFAULT_CA"
+  printf '%s' "Telegram bot token: " >&2
+  IFS= read -r -s -u 3 TELEGRAM_BOT_TOKEN || fail "Could not read the Telegram bot token from the terminal."
+  printf '\n' >&2
+  prompt_tty TELEGRAM_CHAT_ID "Telegram chat ID (numeric; include -100 prefix for groups)"
+  prompt_tty TELEGRAM_THREAD_ID "Telegram topic/thread ID (leave blank for general chat)"
+  exec 3<&-
+
+  VMSEC_INDEXER_URL="$INDEXER_URL" \
+  VMSEC_INDEXER_USERNAME="$INDEXER_USERNAME" \
+  VMSEC_INDEXER_PASSWORD="$INDEXER_PASSWORD" \
+  VMSEC_INDEXER_CA="$INDEXER_CA" \
+  VMSEC_TELEGRAM_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" \
+  VMSEC_TELEGRAM_CHAT_ID="$TELEGRAM_CHAT_ID" \
+  VMSEC_TELEGRAM_THREAD_ID="$TELEGRAM_THREAD_ID" \
+    python3 "$BASE_DIR/setup-telegram-alerts.py" < /dev/tty
 fi
 log "Manager setup completed."
 [[ "$DO_LINUX" != true ]] || log "Linux endpoints: use group '$LINUX_GROUP'."
