@@ -330,22 +330,24 @@ def find_existing_monitor(
         },
     )
     hits = search_result.get("hits", {}).get("hits", [])
-    exact_hits = [
-        hit
-        for hit in hits
-        if hit.get("_source", {}).get("name") == MONITOR_NAME
-    ]
+    exact_hits = []
+    for hit in hits:
+        document = hit.get("_source", {})
+        # OpenSearch stores monitor fields inside the top-level "monitor" object.
+        source = document.get("monitor", document)
+        if source.get("name") == MONITOR_NAME:
+            exact_hits.append((hit, source))
     if not exact_hits:
         return None
 
-    source = exact_hits[0].get("_source", {})
+    hit, source = exact_hits[0]
     if not monitor_matches_settings(source, channel_id, chat_id, thread_id):
         raise SetupError(
             f"A monitor named '{MONITOR_NAME}' already exists with different settings or a "
             "different notification destination. Review or remove that monitor in OpenSearch "
             "Alerting, then rerun to apply the new Telegram chat/topic."
         )
-    return str(exact_hits[0].get("_id", ""))
+    return str(hit.get("_id", ""))
 
 
 def configure_monitor(
