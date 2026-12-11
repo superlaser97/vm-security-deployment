@@ -151,7 +151,8 @@ if [[ "$DO_TELEGRAM" == true ]]; then
 
   DEFAULT_CA=""
   [[ ! -r /etc/wazuh-indexer/certs/root-ca.pem ]] || DEFAULT_CA="/etc/wazuh-indexer/certs/root-ca.pem"
-  prompt_tty INDEXER_URL "Wazuh Indexer HTTPS URL" "https://localhost:9200"
+  prompt_tty INDEXER_URL "Wazuh Indexer HTTPS URL (DNS name/IP must match certificate SAN)"
+  [[ -n "$INDEXER_URL" ]] || fail "Indexer HTTPS URL is required. Enter a DNS name or IP address listed in the Indexer certificate SAN."
   prompt_tty INDEXER_USERNAME "Indexer API username" "admin"
   prompt_tty INDEXER_PASSWORD "Indexer API password"
   prompt_tty INDEXER_CA "Indexer CA certificate path (blank uses system trust)" "$DEFAULT_CA"
