@@ -34,10 +34,20 @@ The script sends a test message before creating OpenSearch resources. Since mana
 
 - A Notifications custom webhook channel named VM Security Telegram.
 - An Alerting query-level monitor named VM Security Telegram Critical Alerts, scheduled once per minute against wazuh-alerts-*.
-- A trigger for Wazuh alerts where rule.level is greater than or equal to 12.
-- Telegram messages containing up to five matching alert records, including agent name, IP address, rule ID, rule level, description and timestamp.
+- A trigger for an explicit allowlist of malware/threat detection rules, checked once per minute. Rule severity is reported in the message but is **not** used to decide whether a notification is sent.
+- Telegram messages containing up to five matching records, including agent name, IP address, rule ID, rule level, description and timestamp.
 
-The threshold is Wazuh rule level, not CVSS severity. The repository's base ClamAV and YARA malware detections are level 12; enhanced critical YARA detections are level 14. Lower-level scanner errors and routine audit events are not sent by this monitor. Adjust the monitor in Dashboard > Alerting > Monitors to change the threshold or schedule.
+The malware rule allowlist is:
+
+| Platform / detection | Wazuh rule IDs |
+|---|---|
+| Linux ClamAV detection | `100500` |
+| Linux YARA detections (base and enhanced critical/high/medium/low) | `100501`, `110200`, `110201`, `110202` |
+| Windows Defender malware/PUP or suspicious-behaviour detections | `62113`, `62122`, `62123` |
+
+This deliberately excludes unrelated high-severity events such as successful logins (for example, rule `40101`). It also excludes routine scanner status/errors and Auditd events, even when another rule for those events has a high severity. The Wazuh level remains visible in Telegram for context.
+
+When rerun, setup updates the existing managed monitor in place if it still targets the same Telegram chat/topic, replacing the older severity-only query with this malware rule allowlist. A monitor with a different notification destination or chat/topic is not overwritten.
 
 ## Security and operational notes
 
