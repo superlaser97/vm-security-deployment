@@ -24,8 +24,10 @@ In a Wazuh cluster, run this on the master only. Shared Agent configuration is s
 Use a different group name:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --linux-group linux-servers --windows-group windows-servers
+curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --linux-group linux-vms --windows-group windows-vms
 ```
+
+When you choose custom group names, use the same names during endpoint installation: Linux accepts --group linux-vms; Windows accepts -AgentGroup "windows-vms".
 
 Configure one platform only:
 
