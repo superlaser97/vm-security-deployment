@@ -97,7 +97,7 @@ class TelegramAlertingConfigTests(unittest.TestCase):
     def test_terminal_prompt_reads_controlling_tty_without_buffered_rplus(self) -> None:
         fake_stdin = io.StringIO("")
         fake_stdin.isatty = lambda: False
-        typed = b"https://indexer.example:9200\\n"
+        typed = b"https://indexer.example:9200\n"
         with patch.object(MODULE.sys, "stdin", fake_stdin):
             with patch.object(MODULE.os, "open", return_value=42):
                 with patch.object(MODULE.os, "isatty", return_value=True):
