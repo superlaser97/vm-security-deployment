@@ -151,13 +151,12 @@ if [[ "$DO_TELEGRAM" == true ]]; then
 
   DEFAULT_CA=""
   [[ ! -r /etc/wazuh-indexer/certs/root-ca.pem ]] || DEFAULT_CA="/etc/wazuh-indexer/certs/root-ca.pem"
-  prompt_tty INDEXER_URL "Wazuh Indexer HTTPS URL (DNS name/IP must match certificate SAN)"
-  [[ -n "$INDEXER_URL" ]] || fail "Indexer HTTPS URL is required. Enter a DNS name or IP address listed in the Indexer certificate SAN."
+  prompt_tty INDEXER_URL "Wazuh Indexer HTTPS URL (DNS name/IP must match certificate SAN)" "https://127.0.0.1:9200"
   prompt_tty INDEXER_USERNAME "Indexer API username" "admin"
   prompt_tty INDEXER_PASSWORD "Indexer API password"
   prompt_tty INDEXER_CA "Indexer CA certificate path (blank uses system trust)" "$DEFAULT_CA"
   printf '%s' "Telegram bot token: " >&2
-  IFS= read -r -s TELEGRAM_BOT_TOKEN || fail "Could not read the Telegram bot token from the terminal."
+  IFS= read -r TELEGRAM_BOT_TOKEN || fail "Could not read the Telegram bot token from the terminal."
   printf '\n' >&2
   log "Received Telegram bot token; continuing."
   prompt_tty TELEGRAM_CHAT_ID "Telegram chat ID (numeric; include -100 prefix for groups)"
