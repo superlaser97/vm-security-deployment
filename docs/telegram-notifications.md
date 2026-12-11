@@ -10,7 +10,15 @@ Run on the Wazuh Manager master as root:
 
 The normal Manager group and rule setup runs first. The Telegram step then prompts for:
 
-- **Indexer HTTPS URL:** the OpenSearch/Wazuh Indexer API endpoint, usually port 9200. Use a host name or IP address covered by the Indexer certificate.
+- **Indexer HTTPS URL:** the OpenSearch/Wazuh Indexer API endpoint, usually port 9200. Enter a DNS name or IP address explicitly listed in the Indexer server certificate's Subject Alternative Name (SAN). Do not assume `localhost` is valid; use it only when `localhost` appears in the SAN.
+
+To inspect the certificate presented by a local Indexer, run:
+
+```bash
+openssl s_client -connect localhost:9200 -showcerts </dev/null 2>/dev/null | openssl x509 -noout -subject -ext subjectAltName
+```
+
+Use one of the `DNS:` or `IP Address:` entries shown by that command in the HTTPS URL. If using a DNS SAN, make sure that name resolves to the Indexer from the Wazuh Manager (for example, verify with `getent hosts <dns-name>`).
 - **Indexer username/password:** an account permitted to manage Notifications channels and Alerting monitors and read wazuh-alerts-*. The password is entered visibly in the terminal during this setup.
 - **CA certificate:** path to the CA certificate that signed the Indexer HTTPS certificate. The default is /etc/wazuh-indexer/certs/root-ca.pem when present. Leave blank only when the certificate chains to a CA trusted by the system. TLS verification is not disabled.
 - **Telegram bot token:** create a bot with @BotFather. Token input is hidden.
