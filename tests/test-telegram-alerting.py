@@ -87,7 +87,7 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         )
 
     def test_prompt_reads_from_inherited_terminal_stdin(self) -> None:
-        fake_stdin = io.StringIO("\\n")
+        fake_stdin = io.StringIO("\n")
         fake_stdin.isatty = lambda: True
         fake_stderr = io.StringIO()
         with patch.object(MODULE.sys, "stdin", fake_stdin):
