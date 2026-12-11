@@ -29,6 +29,9 @@ jobs:
             tests/test-deployment-config.py \
             tests/test-manager-rule-validation.py \
             tests/test-dashboard-objects.py \
+            tests/test-installation-entrypoints.py \
+            tests/test-telegram-alerting.py \
+            wazuh-manager/setup-telegram-alerts.py \
             wazuh-manager/validate-rule-ids.py
 
       - name: Check Manager script executable bit
@@ -66,3 +69,6 @@ jobs:
         run: python3 tests/test-windows-package.py
       - name: Validate one-command install and uninstall entry points
         run: python3 tests/test-installation-entrypoints.py
+
+      - name: Validate optional Telegram alerting configuration
+        run: python3 tests/test-telegram-alerting.py
