@@ -1,6 +1,6 @@
 # Wazuh Manager Setup
 
-This package adds project-specific rules and endpoint groups to an **existing** Wazuh Manager. It does not install Wazuh Manager, Indexer, Dashboard or a load balancer.
+This package provides a one-command setup for adding project-specific rules and endpoint groups to an **existing** Wazuh Manager. It does not install Wazuh Manager, Indexer, Dashboard or a load balancer.
 
 ## Recommended setup
 
