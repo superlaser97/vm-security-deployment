@@ -31,6 +31,11 @@ jobs:
             tests/test-dashboard-objects.py \
             wazuh-manager/validate-rule-ids.py
 
+      - name: Check Manager script executable bit
+        run: |
+          test -x wazuh-manager/apply-manager-config.sh
+          test "$(git ls-files -s wazuh-manager/apply-manager-config.sh | awk '{print $1}')" = "100755"
+
       - name: Check shell syntax
         run: |
           find . -type f -name '*.sh' -print0 |
