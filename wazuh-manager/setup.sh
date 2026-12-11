@@ -8,6 +8,7 @@ LINUX_GROUP="linux-servers"
 WINDOWS_GROUP="windows-servers"
 DO_LINUX=true
 DO_WINDOWS=true
+DO_TELEGRAM=false
 WINDOWS_CHANGED=false
 WINDOWS_BACKUP=""
 WINDOWS_TARGET=""
@@ -24,6 +25,7 @@ Options:
   --skip-linux          Skip Linux rules and shared configuration.
   --skip-windows        Skip Windows shared configuration.
   --manager-home PATH   Wazuh installation path (default: /var/ossec).
+  --telegram            Configure Telegram webhook and critical-alert monitor.
   -h, --help            Show this help.
 USAGE
 }
@@ -40,12 +42,17 @@ while (($#)); do
       ;;
     --skip-linux) DO_LINUX=false; shift ;;
     --skip-windows) DO_WINDOWS=false; shift ;;
-    -h|--help) usage; exit 0 ;;
+    --telegram) DO_TELEGRAM=true; shift ;;
+    -h, --help) usage; exit 0 ;;
     *) fail "Unknown option: $1" ;;
   esac
 done
 [[ $EUID -eq 0 ]] || fail "Run as root."
-[[ "$DO_LINUX" == true || "$DO_WINDOWS" == true ]] || fail "Nothing selected."
+[[ "$DO_LINUX" == true || "$DO_WINDOWS" == true || "$DO_TELEGRAM" == true ]] || fail "Nothing selected."
+if [[ "$DO_TELEGRAM" == true ]]; then
+  command -v python3 >/dev/null 2>&1 || fail "python3 is required for Telegram alert setup."
+  [[ -r "$BASE_DIR/setup-telegram-alerts.py" ]] || fail "Telegram setup helper is missing."
+fi
 for group in "$LINUX_GROUP" "$WINDOWS_GROUP"; do
   [[ "$group" =~ ^[A-Za-z0-9_.-]{1,128}$ && "$group" != "." && "$group" != ".." ]] || fail "Invalid Wazuh group name: $group"
 done
@@ -120,7 +127,12 @@ if [[ "$DO_WINDOWS" == true && "$WINDOWS_CHANGED" == true ]]; then
   systemctl is-active --quiet wazuh-manager || fail "Wazuh Manager is not active after configuration."
 fi
 ROLLBACK_NEEDED=false
+if [[ "$DO_TELEGRAM" == true ]]; then
+  log "Configuring Telegram notification channel and critical-alert monitor through the Wazuh Indexer API."
+  python3 "$BASE_DIR/setup-telegram-alerts.py"
+fi
 log "Manager setup completed."
 [[ "$DO_LINUX" != true ]] || log "Linux endpoints: use group '$LINUX_GROUP'."
 [[ "$DO_WINDOWS" != true ]] || log "Windows endpoints: use group '$WINDOWS_GROUP'."
-log "Wazuh Manager itself, the Indexer and the Dashboard were not installed or modified."
+log "Wazuh Manager, Indexer and Dashboard binaries were not installed or upgraded."
+[[ "$DO_TELEGRAM" != true ]] || log "Telegram notification configuration was added to the existing OpenSearch Indexer."
