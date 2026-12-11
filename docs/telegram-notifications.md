@@ -34,10 +34,20 @@ The script sends a test message before creating OpenSearch resources. Since mana
 
 - A Notifications custom webhook channel named VM Security Telegram.
 - An Alerting query-level monitor named VM Security Telegram Critical Alerts, scheduled once per minute against wazuh-alerts-*.
-- A trigger for Wazuh alerts where rule.level is greater than or equal to 12.
-- Telegram messages containing up to five matching alert records, including agent name, IP address, rule ID, rule level, description and timestamp.
+- A malware-only Alerting monitor that runs once per minute against `wazuh-alerts-*`.
+- Telegram messages containing up to five matching records, including agent name, IP address, rule ID, rule level, description and timestamp.
 
-The threshold is Wazuh rule level, not CVSS severity. The repository's base ClamAV and YARA malware detections are level 12; enhanced critical YARA detections are level 14. Lower-level scanner errors and routine audit events are not sent by this monitor. Adjust the monitor in Dashboard > Alerting > Monitors to change the threshold or schedule.
+The monitor no longer uses a broad `rule.level >= 12` threshold. It uses detection-specific filters:
+
+| Source | Included detections |
+|---|---|
+| Linux ClamAV | Rule `100500` — malware found. |
+| Linux YARA | Rules `110200` (critical) and `110201` (high). Medium/low rule `110202` is excluded. |
+| Windows Defender | Built-in rules `62113` and `62123`, only when the raw Defender event message identifies a malware family such as Virus, Trojan, Worm, Backdoor, Ransomware, Rootkit, Spyware, Exploit or Botnet. |
+
+Successful logins such as rule `40101`, routine system events, scanner errors and Windows potentially unwanted applications (PUAs) do not trigger this monitor. Microsoft classifies PUAs separately from malware. See [Microsoft's malware and PUA classification](https://learn.microsoft.com/en-us/defender-xdr/criteria).
+
+The monitor's query is managed by the installer. Rerun the Manager installer with `--telegram` to update an existing monitor to the current filter; it is updated in place when the chat/topic still matches.
 
 ## Security and operational notes
 
