@@ -28,9 +28,13 @@ assert "linux_group" not in manager_setup.lower() or "--linux-group" in manager_
 assert "apply-manager-config.sh" in manager_setup
 assert "windows/agent.conf" in manager_setup
 assert "--skip-linux" in manager_setup and "--skip-windows" in manager_setup
+assert "linux-servers" in manager_setup
+assert "windows-servers" in manager_setup
 
 assert "deploy.sh" in linux_install
 assert "--manager" in linux_install
+assert "--group NAME" in linux_install
+assert "--group NAME" in read("deploy.sh")
 for marker in ("/etc/cron.d/linux-security-daily-scan",
                "/etc/audit/rules.d/50-linux-security.rules",
                "/etc/audit/rules.d/60-linux-security-enhanced.rules",
