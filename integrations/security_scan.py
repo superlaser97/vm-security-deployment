@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import datetime as dt
+import grp
+import hashlib
 import json
 import os
 import pathlib
+import pwd
 import re
 import socket
+import stat
 import subprocess
 import sys
 import uuid
@@ -53,6 +57,58 @@ def emit(event_type: str, scanner: str, severity: str, result: str, **fields: An
     }
     record.update(fields)
     append_json(CFG["event_log"], record)
+
+
+
+def file_metadata(file_path: str) -> dict[str, Any]:
+    """Return forensic metadata for a detected file.
+
+    file_owner is the current filesystem owner, not necessarily the person or
+    process that introduced the file. The scheduled scanner cannot establish
+    that actor retrospectively.
+    """
+    target = pathlib.Path(file_path)
+    try:
+        info = target.stat()
+    except OSError as exc:
+        return {"file_metadata_error": f"{type(exc).__name__}: {exc}"}
+
+    try:
+        owner = pwd.getpwuid(info.st_uid).pw_name
+    except KeyError:
+        owner = str(info.st_uid)
+    try:
+        group = grp.getgrgid(info.st_gid).gr_name
+    except KeyError:
+        group = str(info.st_gid)
+
+    metadata: dict[str, Any] = {
+        "file_owner": owner,
+        "file_group": group,
+        "file_uid": info.st_uid,
+        "file_gid": info.st_gid,
+        "file_mode": f"{stat.S_IMODE(info.st_mode):04o}",
+        "file_size_bytes": info.st_size,
+        "file_mtime_utc": dt.datetime.fromtimestamp(
+            info.st_mtime, dt.timezone.utc
+        ).isoformat(),
+    }
+
+    if not stat.S_ISREG(info.st_mode):
+        metadata["file_hash_status"] = "not_regular_file"
+        return metadata
+
+    digest = hashlib.sha256()
+    try:
+        with target.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        metadata["file_sha256"] = digest.hexdigest()
+        metadata["file_hash_status"] = "computed"
+    except OSError as exc:
+        metadata["file_hash_status"] = "unavailable"
+        metadata["file_hash_error"] = f"{type(exc).__name__}: {exc}"
+    return metadata
 
 
 def operational(message: str) -> None:
@@ -111,7 +167,9 @@ def clamav_scan(path: str) -> bool:
                 file_name, _, signature = line.partition(": ")
                 emit(
                     "clamav_detection", "clamav", "critical", "infected",
-                    file=file_name, signature=signature.removesuffix(" FOUND"),
+                    file=file_name,
+                    signature=signature.removesuffix(" FOUND"),
+                    **file_metadata(file_name),
                 )
     elif result.returncode != 0:
         emit(
@@ -215,6 +273,7 @@ def yara_scan(path: str, rules: list[str]) -> bool:
                     rule_reference=metadata.get("reference", ""),
                     rule_mitre=metadata.get("mitre", ""),
                     yara_metadata_profile=("enabled" if metadata_enabled else "disabled"),
+                    **file_metadata(file_path),
                 )
         elif result.returncode not in (1,):
             emit(
