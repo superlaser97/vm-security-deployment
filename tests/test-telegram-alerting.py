@@ -94,29 +94,27 @@ class TelegramAlertingConfigTests(unittest.TestCase):
                 value = MODULE.tty_input("Indexer URL", "https://localhost:9200")
         self.assertEqual(value, "https://indexer.example:9200")
 
-    def test_terminal_prompt_reads_controlling_tty_without_buffered_rplus(self) -> None:
+    def test_terminal_prompt_reads_complete_line_from_read_only_tty(self) -> None:
         fake_stdin = io.StringIO("")
         fake_stdin.isatty = lambda: False
-        typed = b"https://indexer.example:9200\n"
+        terminal = io.StringIO("https://indexer.example:9200\\n")
+        stderr = io.StringIO()
         with patch.object(MODULE.sys, "stdin", fake_stdin):
-            with patch.object(MODULE.os, "open", return_value=42):
-                with patch.object(MODULE.os, "isatty", return_value=True):
-                    with patch.object(MODULE.os, "write") as write:
-                        with patch.object(
-                            MODULE.os, "read",
-                            side_effect=[bytes([character]) for character in typed],
-                        ):
-                            with patch.object(MODULE.os, "close") as close:
-                                value = MODULE.tty_input("Indexer URL")
+            with patch.object(MODULE.sys, "stderr", stderr):
+                with patch("builtins.open", return_value=terminal) as open_tty:
+                    value = MODULE.tty_input("Indexer URL")
         self.assertEqual(value, "https://indexer.example:9200")
-        write.assert_called_once_with(42, b"Indexer URL: ")
-        close.assert_called_once_with(42)
+        open_tty.assert_called_once_with(
+            "/dev/tty", "r", encoding="utf-8", buffering=1
+        )
+        self.assertEqual(stderr.getvalue(), "Indexer URL: ")
+
 
     def test_terminal_prompt_explains_when_no_tty_is_available(self) -> None:
         fake_stdin = io.StringIO("")
         fake_stdin.isatty = lambda: False
         with patch.object(MODULE.sys, "stdin", fake_stdin):
-            with patch.object(MODULE.os, "open", side_effect=OSError(6, "No such device or address")):
+            with patch("builtins.open", side_effect=OSError(6, "No such device or address")):
                 with self.assertRaisesRegex(MODULE.SetupError, "allocated PTY"):
                     MODULE.tty_input("Indexer URL")
 
