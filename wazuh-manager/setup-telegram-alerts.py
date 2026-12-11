@@ -130,14 +130,14 @@ def build_malware_detection_filter() -> dict[str, Any]:
 def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[str, Any]:
     """Build a monitor that notifies only for allowlisted malware detections."""
     message_text = (
-        "🚨 WAZUH MALWARE DETECTION(S)\\n"
-        "The following malware detection(s) were recorded in the last minute:\\n\\n"
+        "🚨 WAZUH MALWARE DETECTION(S)\n"
+        "The following malware detection(s) were recorded in the last minute:\n\n"
         "{{#ctx.results.0.hits.hits}}"
-        "Agent: {{_source.agent.name}}\\n"
-        "IP: {{_source.agent.ip}}\\n"
-        "Rule: {{_source.rule.id}} | Level: {{_source.rule.level}}\\n"
-        "Description: {{_source.rule.description}}\\n"
-        "Time: {{_source.timestamp}}\\n\\n"
+        "Agent: {{_source.agent.name}}\n"
+        "IP: {{_source.agent.ip}}\n"
+        "Rule: {{_source.rule.id}} | Level: {{_source.rule.level}}\n"
+        "Description: {{_source.rule.description}}\n"
+        "Time: {{_source.timestamp}}\n\n"
         "{{/ctx.results.0.hits.hits}}"
     )
     telegram_payload: dict[str, Any] = {
