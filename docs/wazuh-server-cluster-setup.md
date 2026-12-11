@@ -441,6 +441,12 @@ Once the Wazuh server and load balancer are ready, deploy the repository to one 
 sudo ./deploy.sh --manager wazuh-agent-lb.example.internal
 ~~~~
 
+From an elevated PowerShell session on the Windows test endpoint, run:
+
+~~~~powershell
+.\\windows\\deploy.ps1 -Manager "wazuh-agent-lb.example.internal"
+~~~~
+
 For Linux, confirm:
 - The endpoint's Wazuh Agent service is active.
 - The Agent reports connected.
@@ -476,7 +482,7 @@ The Windows Agent uses the same endpoint-facing ports as Linux. Confirm the Wind
 
 ~~~~powershell
 Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 10
-Get-Content "$env:ProgramFiles(x86)\\ossec-agent\\ossec.log" -Tail 50
+Get-Content "$env:ProgramFiles(x86)\ossec-agent\ossec.log" -Tail 50
 ~~~~
 
 On the Manager, confirm the `windows-servers` shared `agent.conf` contains the Defender Operational event-channel collector and that the Windows Agent has received the shared configuration. Windows software and installed-hotfix inventory is provided by Syscollector and feeds Vulnerability Detection; this does not require a custom Windows rule installation.
@@ -569,12 +575,12 @@ On the Wazuh master, create the Windows endpoint group and install the Windows s
 ~~~~bash
 sudo /var/ossec/bin/agent_groups -a -g windows-servers -q
 sudo install -d -o wazuh -g wazuh -m 0750 /var/ossec/etc/shared/windows-servers
-sudo install -o wazuh -g wazuh -m 0640 windows/agent.conf /var/ossec/etc/shared/windows-servers/agent.conf
+sudo install -o wazuh -g wazuh -m 0640 /opt/vm-security-deployment/wazuh-manager/windows/agent.conf /var/ossec/etc/shared/windows-servers/agent.conf
 sudo /var/ossec/bin/verify-agent-conf -f /var/ossec/etc/shared/windows-servers/agent.conf
 sudo systemctl restart wazuh-manager
 ~~~~
 
-Run these commands from the repository root for the `windows/agent.conf` source path shown above. If you are in `/opt/vm-security-deployment/wazuh-manager`, use `windows/agent.conf` as the source. Confirm the group exists and Windows Agents are assigned to it. In a cluster, shared group configuration is synchronised from master to workers; do not copy it manually to worker nodes.
+The source path above assumes the repository is checked out at `/opt/vm-security-deployment`; adjust it if your Manager-side checkout is elsewhere. Run the group-creation command only if `windows-servers` does not already exist. Confirm Windows Agents are assigned to this group. In a cluster, shared group configuration is synchronised from master to workers; do not copy it manually to worker nodes.
 
 This Windows group configuration collects Defender Operational events and enables the selected Windows FIM paths/registry keys. Wazuh's built-in Windows Defender rules are used; this repository does not install a custom Windows Defender ruleset.
 
@@ -619,7 +625,7 @@ https://documentation.wazuh.com/current/user-manual/api/use-cases.html
 | Filebeat cannot publish alerts | TCP 9200 from every server node to indexers, Filebeat hosts list, TLS CA/certificate paths, Filebeat keystore credentials |
 | Dashboard cannot load data | Dashboard-to-indexer TCP 9200, dashboard-to-Manager API TCP 55000, generated credentials and certificates |
 | Linux Agent does not connect | Endpoint-to-load-balancer TCP 1514/1515, HAProxy backends, authd enrollment, Wazuh Agent log and connection state |
-| Windows Agent does not connect | Windows endpoint firewall/egress to TCP 1514/1515, HAProxy backends, `WazuhSvc` service, Manager/agent configuration, and `C:\\Program Files (x86)\\ossec-agent\\ossec.log` |
+| Windows Agent does not connect | Windows endpoint firewall/egress to TCP 1514/1515, HAProxy backends, `WazuhSvc` service, Manager/agent configuration, and `C:\Program Files (x86)\ossec-agent\ossec.log` |
 | Windows Defender events missing | Defender Antivirus enabled/active, local Defender Operational channel has events, `windows-servers` group configuration is valid, Agent received shared config, and built-in Windows Defender rule IDs are enabled in the Manager ruleset |
 | Custom rules missing on a worker | Apply only on master, inspect cluster.log, query GET /cluster/ruleset/synchronization, verify no local worker edits are competing with master files |
 
