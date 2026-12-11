@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Apply this project's Linux and Windows group configuration to an existing Manager.
+set -Eeuo pipefail
+umask 027
+BASE_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+MANAGER_HOME="$(printenv WAZUH_HOME || printf '/var/ossec')"
+LINUX_GROUP="linux-servers"
+WINDOWS_GROUP="windows-servers"
+DO_LINUX=true
+DO_WINDOWS=true
+WINDOWS_CHANGED=false
+WINDOWS_BACKUP=""
+WINDOWS_TARGET=""
+WINDOWS_WAS_PRESENT=false
+ROLLBACK_NEEDED=false
+log() { printf '[%s] %s\n' "$(date -Is)" "$*"; }
+fail() { log "ERROR: $*" >&2; exit 1; }
+usage() {
+  cat <<'USAGE'
+Usage: sudo bash wazuh-manager/setup.sh [OPTIONS]
+Options:
+  --linux-group NAME    Linux endpoint group (default: linux-servers).
+  --windows-group NAME  Windows endpoint group (default: windows-servers).
+  --skip-linux          Skip Linux rules and shared configuration.
+  --skip-windows        Skip Windows shared configuration.
+  --manager-home PATH   Wazuh installation path (default: /var/ossec).
+  -h, --help            Show this help.
+USAGE
+}
+while (($#)); do
+  case "$1" in
+    --linux-group|--windows-group|--manager-home)
+      (($# >= 2)) || fail "Missing value after $1."
+      case "$1" in
+        --linux-group) LINUX_GROUP="$2" ;;
+        --windows-group) WINDOWS_GROUP="$2" ;;
+        --manager-home) MANAGER_HOME="$2" ;;
+      esac
+      shift 2
+      ;;
+    --skip-linux) DO_LINUX=false; shift ;;
+    --skip-windows) DO_WINDOWS=false; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) fail "Unknown option: $1" ;;
+  esac
+done
+[[ $EUID -eq 0 ]] || fail "Run as root."
+[[ "$DO_LINUX" == true || "$DO_WINDOWS" == true ]] || fail "Nothing selected."
+for group in "$LINUX_GROUP" "$WINDOWS_GROUP"; do
+  [[ "$group" =~ ^[A-Za-z0-9_.-]{1,128}$ && "$group" != "." && "$group" != ".." ]] || fail "Invalid Wazuh group name: $group"
+done
+if [[ "$DO_LINUX" == true && "$DO_WINDOWS" == true && "$LINUX_GROUP" == "$WINDOWS_GROUP" ]]; then
+  fail "Linux and Windows groups must be different because each uses a different shared agent.conf."
+fi
+AGENT_GROUPS="$MANAGER_HOME/bin/agent_groups"
+VERIFY_CONF="$MANAGER_HOME/bin/verify-agent-conf"
+ANALYSISD="$MANAGER_HOME/bin/wazuh-analysisd"
+MANAGER_CONF="$BASE_DIR/windows/agent.conf"
+BACKUP_DIR="$MANAGER_HOME/etc/linux-security-backups/$(date +%Y%m%d-%H%M%S)-$$"
+TMP_CONF=""
+cleanup() {
+  local status=$?
+  [[ -z "$TMP_CONF" ]] || rm -f "$TMP_CONF"
+  if [[ $status -ne 0 && "$ROLLBACK_NEEDED" == true ]]; then
+    log "Restoring the previous Windows shared configuration."
+    if [[ "$WINDOWS_WAS_PRESENT" == true && -f "$WINDOWS_BACKUP" ]]; then
+      install -o wazuh -g wazuh -m 0640 "$WINDOWS_BACKUP" "$WINDOWS_TARGET"
+    else
+      rm -f "$WINDOWS_TARGET"
+    fi
+    if systemctl is-active --quiet wazuh-manager; then systemctl restart wazuh-manager || true; fi
+  fi
+}
+trap cleanup EXIT
+[[ -x "$AGENT_GROUPS" && -x "$VERIFY_CONF" && -x "$ANALYSISD" ]] || fail "Wazuh Manager tools were not found under $MANAGER_HOME. Install Wazuh Manager first."
+source "$BASE_DIR/group-utils.sh"
+
+if [[ "$DO_WINDOWS" == true ]]; then
+  [[ -r "$MANAGER_CONF" ]] || fail "Windows shared configuration is missing: $MANAGER_CONF"
+  wazuh_ensure_agent_group "$AGENT_GROUPS" "$WINDOWS_GROUP" || fail "Could not create or verify the Windows group."
+  WINDOWS_TARGET="$MANAGER_HOME/etc/shared/$WINDOWS_GROUP/agent.conf"
+  install -d -o wazuh -g wazuh -m 0750 "$(dirname "$WINDOWS_TARGET")"
+  "$VERIFY_CONF" -f "$MANAGER_CONF" || fail "The Windows shared configuration did not pass Wazuh validation."
+  if [[ ! -f "$WINDOWS_TARGET" ]] || ! cmp -s "$MANAGER_CONF" "$WINDOWS_TARGET" ||
+     [[ "$(stat -c '%U:%G:%a' "$WINDOWS_TARGET" 2>/dev/null || true)" != "wazuh:wazuh:640" ]]; then
+    install -d -o root -g wazuh -m 0750 "$BACKUP_DIR"
+    if [[ -f "$WINDOWS_TARGET" ]]; then
+      WINDOWS_WAS_PRESENT=true
+      WINDOWS_BACKUP="$BACKUP_DIR/windows-$WINDOWS_GROUP-agent.conf"
+      cp -a "$WINDOWS_TARGET" "$WINDOWS_BACKUP"
+    fi
+    TMP_CONF="$(mktemp "$(dirname "$WINDOWS_TARGET")/.agent.conf.tmp.XXXXXX")"
+    install -o wazuh -g wazuh -m 0640 "$MANAGER_CONF" "$TMP_CONF"
+    "$VERIFY_CONF" -f "$TMP_CONF" || fail "The staged Windows shared configuration did not pass Wazuh validation."
+    mv -f "$TMP_CONF" "$WINDOWS_TARGET"
+    TMP_CONF=""
+    WINDOWS_CHANGED=true
+    ROLLBACK_NEEDED=true
+    log "Windows group '$WINDOWS_GROUP' configuration updated."
+  else
+    log "Windows group '$WINDOWS_GROUP' configuration is already current."
+  fi
+fi
+
+SERVICE_STAMP_BEFORE="$(systemctl show -p ActiveEnterTimestampMonotonic --value wazuh-manager 2>/dev/null || true)"
+if [[ "$DO_LINUX" == true ]]; then
+  [[ -r "$BASE_DIR/apply-manager-config.sh" ]] || fail "Linux Manager configuration script is missing."
+  log "Applying Linux rules and '$LINUX_GROUP' shared configuration."
+  WAZUH_HOME="$MANAGER_HOME" bash "$BASE_DIR/apply-manager-config.sh" "$LINUX_GROUP"
+fi
+if [[ "$DO_WINDOWS" == true && "$WINDOWS_CHANGED" == true ]]; then
+  SERVICE_STAMP_AFTER="$(systemctl show -p ActiveEnterTimestampMonotonic --value wazuh-manager 2>/dev/null || true)"
+  if [[ -z "$SERVICE_STAMP_AFTER" || "$SERVICE_STAMP_AFTER" == "0" ]]; then
+    systemctl start wazuh-manager || fail "Could not start Wazuh Manager."
+  elif [[ "$SERVICE_STAMP_AFTER" == "$SERVICE_STAMP_BEFORE" ]]; then
+    systemctl restart wazuh-manager || fail "Wazuh Manager did not restart after the Windows configuration changed."
+  else
+    log "Wazuh Manager was already restarted while applying the Linux configuration."
+  fi
+  systemctl is-active --quiet wazuh-manager || fail "Wazuh Manager is not active after configuration."
+fi
+ROLLBACK_NEEDED=false
+log "Manager setup completed."
+[[ "$DO_LINUX" != true ]] || log "Linux endpoints: use group '$LINUX_GROUP'."
+[[ "$DO_WINDOWS" != true ]] || log "Windows endpoints: use group '$WINDOWS_GROUP'."
+log "Wazuh Manager itself, the Indexer and the Dashboard were not installed or modified."

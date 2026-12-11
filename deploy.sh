@@ -11,12 +11,13 @@ log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG_FILE"; }
 die() { log "ERROR: $*"; exit 1; }
 usage() {
   cat <<'USAGE'
-Usage: sudo ./deploy.sh [--manager ADDRESS]
+Usage: sudo ./deploy.sh [--manager ADDRESS] [--group NAME]
 
 Options:
   -m, --manager ADDRESS       Wazuh Manager/load-balancer DNS name or IP address.
       --manager-ip ADDRESS    Alias for --manager.
       --manager-address ADDR  Alias for --manager.
+      --group NAME             Wazuh Agent group (default: linux-servers).
   -h, --help                  Show this help.
 
 When no manager address is supplied and the config still contains its example
@@ -25,6 +26,7 @@ pass --manager explicitly.
 USAGE
 }
 MANAGER_OVERRIDE=""
+AGENT_GROUP_OVERRIDE=""
 while (($#)); do
   case "$1" in
     -m|--manager|--manager-ip|--manager-address)
@@ -34,6 +36,15 @@ while (($#)); do
       ;;
     --manager=*|--manager-ip=*|--manager-address=*)
       MANAGER_OVERRIDE="${1#*=}"
+      shift
+      ;;
+    --group|--agent-group)
+      if (($# < 2)); then usage >&2; die "Missing group name after $1"; fi
+      AGENT_GROUP_OVERRIDE="$2"
+      shift 2
+      ;;
+    --group=*|--agent-group=*)
+      AGENT_GROUP_OVERRIDE="${1#*=}"
       shift
       ;;
     -h|--help)
@@ -50,6 +61,7 @@ done
 [[ $EUID -eq 0 ]] || die "Run as root: sudo ./deploy.sh"
 [[ -r "$CONFIG_FILE" ]] || die "Missing config file: $CONFIG_FILE"
 source "$CONFIG_FILE"
+[[ -z "$AGENT_GROUP_OVERRIDE" ]] || WAZUH_AGENT_GROUP="$AGENT_GROUP_OVERRIDE"
 
 MANAGER_STATE_FILE="/etc/linux-security/wazuh-manager"
 WAZUH_MANAGER="${MANAGER_OVERRIDE:-${WAZUH_MANAGER:-}}"
