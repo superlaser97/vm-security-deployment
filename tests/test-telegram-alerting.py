@@ -86,31 +86,27 @@ class TelegramAlertingConfigTests(unittest.TestCase):
             )
         )
 
-    def test_setup_values_are_read_from_environment(self) -> None:
-        values = {
-            "VMSEC_INDEXER_URL": "https://indexer.example:9200",
-            "VMSEC_INDEXER_USERNAME": "admin",
-            "VMSEC_INDEXER_PASSWORD": "visible-password",
-            "VMSEC_INDEXER_CA": "/etc/wazuh-indexer/certs/root-ca.pem",
-            "VMSEC_TELEGRAM_BOT_TOKEN": "123456:token-value",
-            "VMSEC_TELEGRAM_CHAT_ID": "-1001234567890",
-            "VMSEC_TELEGRAM_THREAD_ID": "456",
-        }
-        with patch.dict(MODULE.os.environ, values, clear=False):
-            self.assertEqual(MODULE.setup_value("VMSEC_INDEXER_URL", "Indexer URL"),
-                             "https://indexer.example:9200")
-            self.assertEqual(MODULE.setup_value("VMSEC_INDEXER_PASSWORD", "Indexer password"),
-                             "visible-password")
-            self.assertEqual(MODULE.setup_value("VMSEC_TELEGRAM_THREAD_ID", "Thread ID"), "456")
+    def test_prompt_reads_from_inherited_terminal_stdin(self) -> None:
+        fake_stdin = io.StringIO("\\n")
+        fake_stdin.isatty = lambda: True
+        fake_stderr = io.StringIO()
+        with patch.object(MODULE.sys, "stdin", fake_stdin):
+            with patch.object(MODULE.sys, "stderr", fake_stderr):
+                self.assertEqual(
+                    MODULE.tty_input("Wazuh Indexer HTTPS URL", "https://localhost:9200"),
+                    "https://localhost:9200",
+                )
+        self.assertEqual(
+            fake_stderr.getvalue(),
+            "Wazuh Indexer HTTPS URL [https://localhost:9200]: ",
+        )
 
-    def test_setup_value_allows_optional_empty_value(self) -> None:
-        with patch.dict(MODULE.os.environ, {"VMSEC_INDEXER_CA": ""}, clear=False):
-            self.assertEqual(MODULE.setup_value("VMSEC_INDEXER_CA", "CA path", default=""), "")
-
-    def test_setup_value_rejects_missing_required_value(self) -> None:
-        with patch.dict(MODULE.os.environ, {}, clear=True):
-            with self.assertRaisesRegex(MODULE.SetupError, "Missing Indexer URL"):
-                MODULE.setup_value("VMSEC_INDEXER_URL", "Indexer URL")
+    def test_prompt_rejects_missing_terminal_inheritance(self) -> None:
+        fake_stdin = io.StringIO("")
+        fake_stdin.isatty = lambda: False
+        with patch.object(MODULE.sys, "stdin", fake_stdin):
+            with self.assertRaisesRegex(MODULE.SetupError, "did not inherit the controlling terminal"):
+                MODULE.tty_input("Wazuh Indexer HTTPS URL")
 
     def test_missing_ca_key_usage_error_is_detected_specifically(self) -> None:
         class LegacyCAError(Exception):
