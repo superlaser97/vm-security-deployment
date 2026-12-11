@@ -17,7 +17,10 @@ The normal Manager group and rule setup runs first. The Telegram step then promp
 - **Chat ID:** numeric Telegram user or group chat ID. Add the bot to a group and send a message in the group before retrieving its ID.
 - **Topic/thread ID:** optional Telegram forum topic ID; leave blank for the general group chat.
 
-The script sends a test message before creating OpenSearch resources. Since manager-install.sh is normally run through a pipe, prompts read from the controlling terminal; run it from an interactive terminal.
+The script sends a test message before creating OpenSearch resources. Since manager-install.sh is normally run through a pipe, prompts use the controlling terminal (/dev/tty). If your SSH client does not allocate a PTY, download the bootstrap to a file and execute it so stdin remains attached to the terminal:
+
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh -o /tmp/manager-install.sh
+    sudo bash /tmp/manager-install.sh --telegram
 
 ## What it creates
 
