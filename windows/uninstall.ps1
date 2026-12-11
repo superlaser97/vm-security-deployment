@@ -19,7 +19,7 @@ if ($RemoveWazuhAgent) {
     if (Test-Path $root) {
       $uninstallEntries += Get-ChildItem $root | ForEach-Object {
         Get-ItemProperty $_.PSPath
-      } | Where-Object { $_.DisplayName -eq "Wazuh Agent" }
+      } | Where-Object { $_.DisplayName -like "Wazuh Agent*" }
     }
   }
   if (-not $uninstallEntries) {
