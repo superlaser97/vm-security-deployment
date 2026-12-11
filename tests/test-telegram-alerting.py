@@ -10,6 +10,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "wazuh-manager" / "setup-telegram-alerts.py"
+MANAGER_SETUP = Path(__file__).resolve().parents[1] / "wazuh-manager" / "setup.sh"
 SPEC = importlib.util.spec_from_file_location("telegram_alerting_setup", SCRIPT)
 assert SPEC and SPEC.loader
 MODULE = importlib.util.module_from_spec(SPEC)
@@ -17,6 +18,19 @@ SPEC.loader.exec_module(MODULE)
 
 
 class TelegramAlertingConfigTests(unittest.TestCase):
+    def test_manager_setup_redirects_stdin_before_terminal_prompts(self) -> None:
+        source = MANAGER_SETUP.read_text(encoding="utf-8")
+        telegram_start = source.rfind('if [[ "$DO_TELEGRAM" == true ]]; then')
+        self.assertGreaterEqual(telegram_start, 0)
+        telegram_block = source[telegram_start:]
+        self.assertIn("[[ -r /dev/tty ]]", telegram_block)
+        self.assertIn("exec </dev/tty", telegram_block)
+        self.assertLess(
+            telegram_block.index("exec </dev/tty"),
+            telegram_block.index('prompt_tty INDEXER_URL'),
+        )
+        self.assertIn('python3 "$BASE_DIR/setup-telegram-alerts.py"', telegram_block)
+
     def test_channel_config_is_a_webhook_destination(self) -> None:
         config = MODULE.build_channel_config("123456:token-value")
         self.assertEqual(config["config_type"], "webhook")
