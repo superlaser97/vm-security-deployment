@@ -17,18 +17,20 @@ from typing import Any
 CHANNEL_ID = "vm-security-telegram"
 CHANNEL_NAME = "VM Security Telegram"
 MONITOR_NAME = "VM Security Telegram Critical Alerts"
-# Only these Wazuh rules represent malware or threat detections in the
-# supported endpoint integrations. Do not use rule.level as the selector:
-# unrelated events (for example successful logins) can also have level >= 12.
-MALWARE_RULE_IDS = (
-    "100500",  # Linux ClamAV detection
-    "100501",  # Linux YARA base detection
-    "110200",  # Linux YARA critical
-    "110201",  # Linux YARA high
-    "110202",  # Linux YARA medium/low
-    "62113",   # Windows Defender: engine found malware/PUP (event 1006)
-    "62122",   # Windows Defender: suspicious behaviour (event 1015)
-    "62123",   # Windows Defender: detected PUP/malware (event 1116)
+# Telegram notifications are deliberately allowlisted by detection type, not
+# by Wazuh severity alone. A high rule level can also describe routine events.
+LINUX_MALWARE_RULE_IDS = ("100500", "110200", "110201")
+WINDOWS_DEFENDER_DETECTION_RULE_IDS = ("62113", "62123")
+WINDOWS_DEFENDER_MALWARE_FAMILIES = (
+    "Virus",
+    "Trojan",
+    "Worm",
+    "Backdoor",
+    "Ransomware",
+    "Rootkit",
+    "Spyware",
+    "Exploit",
+    "Botnet",
 )
 MONITOR_ENDPOINT = "/_plugins/_alerting/monitors"
 NOTIFICATIONS_ENDPOINT = "/_plugins/_notifications"
@@ -82,11 +84,54 @@ def build_channel_config(bot_token: str) -> dict[str, Any]:
     }
 
 
+def build_malware_detection_filter() -> dict[str, Any]:
+    """Allow actual malware detections, not every high-severity Wazuh event.
+
+    Linux: ClamAV malware findings and high/critical YARA metadata findings.
+    Windows: Defender malware detection events whose raw event message carries
+    a malware family/category. PUA-only events are intentionally excluded.
+    """
+    defender_family_matches = []
+    for field_label in ("Name", "Category"):
+        for family in WINDOWS_DEFENDER_MALWARE_FAMILIES:
+            defender_family_matches.append(
+                {
+                    "match_phrase": {
+                        "data.win.system.message": f"{field_label}: {family}"
+                    }
+                }
+            )
+
+    windows_defender_filter = {
+        "bool": {
+            "filter": [
+                {"terms": {"rule.id": list(WINDOWS_DEFENDER_DETECTION_RULE_IDS)}},
+                {
+                    "bool": {
+                        "should": defender_family_matches,
+                        "minimum_should_match": 1,
+                    }
+                },
+            ]
+        }
+    }
+
+    return {
+        "bool": {
+            "should": [
+                {"terms": {"rule.id": list(LINUX_MALWARE_RULE_IDS)}},
+                windows_defender_filter,
+            ],
+            "minimum_should_match": 1,
+        }
+    }
+
+
 def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[str, Any]:
-    """Build a monitor limited to known ClamAV, YARA and Defender detections."""
+    """Build a monitor that notifies only for allowlisted malware detections."""
     message_text = (
-        "🚨 WAZUH MALWARE / THREAT DETECTION(S)\n"
-        "The following malware or suspicious-behaviour detections were recorded "
+        "🚨 WAZUH MALWARE DETECTION(S)\n"
+        "The following malware detection(s) were recorded "
         "in the last minute:\n\n"
         "{{#ctx.results.0.hits.hits}}"
         "Agent: {{_source.agent.name}}\n"
@@ -133,11 +178,7 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
                                             }
                                         }
                                     },
-                                    {
-                                        "terms": {
-                                            "rule.id": list(MALWARE_RULE_IDS)
-                                        }
-                                    },
+                                    build_malware_detection_filter(),
                                 ]
                             }
                         },
@@ -374,21 +415,34 @@ def monitor_matches_settings(
     return False
 
 
+def _normalise_query_defaults(value: Any) -> Any:
+    """Strip OpenSearch-added defaults before comparing a stored query."""
+    if isinstance(value, dict):
+        return {
+            key: _normalise_query_defaults(item)
+            for key, item in value.items()
+            if key not in {"boost", "adjust_pure_negative"}
+        }
+    if isinstance(value, list):
+        return [_normalise_query_defaults(item) for item in value]
+    return value
+
+
 def monitor_has_current_malware_filter(monitor_source: dict[str, Any]) -> bool:
-    """Check that the existing monitor selects the current malware rule allowlist."""
-    inputs = monitor_source.get("inputs", [])
-    if not inputs:
+    """Return whether an existing monitor contains the current malware filter."""
+    try:
+        filters = (
+            monitor_source["inputs"][0]["search"]["query"]["query"]["bool"]["filter"]
+        )
+    except (KeyError, IndexError, TypeError):
         return False
-    search_query = inputs[0].get("search", {}).get("query", {})
-    bool_query = search_query.get("query", {}).get("bool", {})
-    filters = bool_query.get("filter", [])
     if isinstance(filters, dict):
         filters = [filters]
-    expected_ids = list(MALWARE_RULE_IDS)
+
+    expected = _normalise_query_defaults(build_malware_detection_filter())
     return any(
-        item.get("terms", {}).get("rule.id") == expected_ids
+        isinstance(item, dict) and _normalise_query_defaults(item) == expected
         for item in filters
-        if isinstance(item, dict)
     )
 
 
@@ -586,7 +640,7 @@ def main() -> int:
 
         print("\nTelegram alerting setup completed.")
         print("OpenSearch Dashboard: Alerting > Monitors > VM Security Telegram Critical Alerts")
-        print("Filter: approved ClamAV, YARA and Windows Defender malware/threat detection rule IDs; checked every minute.")
+        print("Filter: ClamAV and high/critical YARA detections, plus Windows Defender malware-family detections; PUA and medium/low YARA events are excluded.")
         print("The bot token is stored in the OpenSearch Notifications webhook URL.")
         print("Restrict Indexer/Dashboard access to trusted administrators.")
         return 0
