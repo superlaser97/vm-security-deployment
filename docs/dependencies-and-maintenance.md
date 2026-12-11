@@ -69,6 +69,11 @@ Windows Defender Antivirus is used instead of installing a second antivirus. Mic
 ### Authoritative source links
 
 - Wazuh Linux Agent installation: https://documentation.wazuh.com/current/installation-guide/wazuh-agent/wazuh-agent-package-linux.html
+- Wazuh Windows Agent installation: https://documentation.wazuh.com/current/installation-guide/wazuh-agent/wazuh-agent-package-windows.html
+- Wazuh Windows Defender event collection: https://documentation.wazuh.com/current/user-manual/capabilities/malware-detection/win-defender-logs-collection.html
+- Wazuh Windows event-channel collection: https://documentation.wazuh.com/current/user-manual/capabilities/log-data-collection/configuration.html
+- Wazuh system inventory and Syscollector: https://documentation.wazuh.com/current/user-manual/capabilities/system-inventory/configuration.html
+- Wazuh Vulnerability Detection: https://documentation.wazuh.com/current/user-manual/capabilities/vulnerability-detection/how-it-works.html
 - Wazuh Linux Agent upgrade guidance: https://documentation.wazuh.com/current/upgrade-guide/wazuh-agent/linux.html
 - Wazuh package list and checksums: https://documentation.wazuh.com/current/installation-guide/packages-list.html
 - ClamAV package installation notes: https://docs.clamav.net/manual/Installing/Packages.html
