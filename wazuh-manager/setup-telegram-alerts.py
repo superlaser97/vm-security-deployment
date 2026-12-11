@@ -161,37 +161,19 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
 
 
 def tty_input(prompt: str, default: str = "") -> str:
-    """Read a complete line from stdin or the controlling terminal.
-
-    The bootstrap is commonly invoked as curl | sudo bash, so stdin is the
-    installer pipe rather than the user's terminal. In that case, open
-    /dev/tty read-only and use readline(); do not switch a buffered r+ stream
-    between reading and writing, or perform byte-at-a-time terminal reads.
-    """
+    """Read one line from stdin, which setup.sh attaches directly to /dev/tty."""
     prompt_text = prompt
     if default:
         prompt_text += f" [{default}]"
     prompt_text += ": "
 
-    try:
-        if sys.stdin.isatty():
-            value = input(prompt_text)
-        else:
-            with open("/dev/tty", "r", encoding="utf-8", buffering=1) as tty:
-                sys.stderr.write(prompt_text)
-                sys.stderr.flush()
-                value = tty.readline()
-                if value == "":
-                    raise EOFError
-                value = value.rstrip("\\r\\n")
-    except OSError as exc:
-        reason = getattr(exc, "strerror", None) or str(exc)
+    if not sys.stdin.isatty():
         raise SetupError(
-            "Cannot read an interactive terminal (/dev/tty): "
-            f"{reason}. This usually means the SSH session has no allocated PTY. "
-            "Reconnect with a PTY, or download manager-install.sh to a file and run "
-            "it with sudo bash so standard input remains attached to your terminal."
-        ) from exc
+            "Telegram setup did not receive an interactive terminal. "
+            "Run it from an SSH session with PTY allocation enabled."
+        )
+    try:
+        value = input(prompt_text)
     except EOFError as exc:
         raise SetupError(
             "No input was received from the terminal. Run the Manager installer "
@@ -440,7 +422,7 @@ def main() -> int:
 
         indexer_url = tty_input("Wazuh Indexer HTTPS URL", "https://localhost:9200").strip()
         indexer_user = tty_input("Indexer API username", "admin").strip()
-        indexer_password = prompt_secret("Indexer API password: ")
+        indexer_password = tty_input("Indexer API password")
         if not indexer_password:
             raise SetupError("Indexer API password cannot be empty.")
 
