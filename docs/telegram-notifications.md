@@ -34,20 +34,20 @@ The script sends a test message before creating OpenSearch resources. Since mana
 
 - A Notifications custom webhook channel named VM Security Telegram.
 - An Alerting query-level monitor named VM Security Telegram Critical Alerts, scheduled once per minute against wazuh-alerts-*.
-- A trigger for an explicit allowlist of malware/threat detection rules, checked once per minute. Rule severity is reported in the message but is **not** used to decide whether a notification is sent.
+- A malware-only Alerting monitor that runs once per minute against `wazuh-alerts-*`.
 - Telegram messages containing up to five matching records, including agent name, IP address, rule ID, rule level, description and timestamp.
 
-The malware rule allowlist is:
+The monitor no longer uses a broad `rule.level >= 12` threshold. It uses detection-specific filters:
 
-| Platform / detection | Wazuh rule IDs |
+| Source | Included detections |
 |---|---|
-| Linux ClamAV detection | `100500` |
-| Linux YARA detections (base and enhanced critical/high/medium/low) | `100501`, `110200`, `110201`, `110202` |
-| Windows Defender malware/PUP or suspicious-behaviour detections | `62113`, `62122`, `62123` |
+| Linux ClamAV | Rule `100500` — malware found. |
+| Linux YARA | Rules `110200` (critical) and `110201` (high). Medium/low rule `110202` is excluded. |
+| Windows Defender | Built-in rules `62113` and `62123`, only when the raw event message identifies a malware family such as Virus, Trojan, Worm, Backdoor or Ransomware. |
 
-This deliberately excludes unrelated high-severity events such as successful logins (for example, rule `40101`). It also excludes routine scanner status/errors and Auditd events, even when another rule for those events has a high severity. The Wazuh level remains visible in Telegram for context.
+Successful logins such as rule `40101`, routine system events, scanner errors and Windows potentially unwanted applications (PUAs) do not trigger this monitor. Microsoft classifies PUAs separately from malware. See [Microsoft's malware and PUA classification](https://learn.microsoft.com/en-us/defender-xdr/criteria).
 
-When rerun, setup updates the existing managed monitor in place if it still targets the same Telegram chat/topic, replacing the older severity-only query with this malware rule allowlist. A monitor with a different notification destination or chat/topic is not overwritten.
+The monitor's query is managed by the installer. Rerun the Manager installer with `--telegram` to update an existing monitor to the current filter; it is updated in place when the chat/topic still matches.
 
 ## Security and operational notes
 

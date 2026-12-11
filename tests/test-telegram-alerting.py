@@ -92,27 +92,51 @@ class TelegramAlertingConfigTests(unittest.TestCase):
             "https://api.telegram.org/bot123456:token-value/sendMessage",
         )
 
-    def test_monitor_targets_only_known_malware_detection_rules(self) -> None:
+    def test_monitor_targets_only_allowlisted_malware_detections(self) -> None:
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890")
         self.assertEqual(monitor["monitor_type"], "query_level_monitor")
         self.assertEqual(monitor["schedule"]["period"], {"interval": 1, "unit": "MINUTES"})
         search = monitor["inputs"][0]["search"]
         self.assertEqual(search["indices"], ["wazuh-alerts-*"])
         filters = search["query"]["query"]["bool"]["filter"]
-        self.assertEqual(
-            filters[1],
-            {"terms": {"rule.id": list(MODULE.MALWARE_RULE_IDS)}},
-        )
-        self.assertIn("100500", MODULE.MALWARE_RULE_IDS)  # ClamAV
-        self.assertIn("100501", MODULE.MALWARE_RULE_IDS)  # YARA base rule
-        self.assertIn("110202", MODULE.MALWARE_RULE_IDS)  # YARA medium/low
-        self.assertIn("62123", MODULE.MALWARE_RULE_IDS)  # Windows Defender
-        self.assertNotIn("40101", MODULE.MALWARE_RULE_IDS)  # successful login
-        self.assertNotIn("rule.level", json.dumps(filters))
+        self.assertIn("range", filters[0])
+        detection_filter = filters[1]
+        self.assertEqual(detection_filter, MODULE.build_malware_detection_filter())
+
+        serialized = json.dumps(detection_filter)
+        for rule_id in ("100500", "110200", "110201", "62113", "62123"):
+            self.assertIn(rule_id, serialized)
+        self.assertNotIn("100501", serialized)  # base YARA rule is not high/critical
+        self.assertNotIn("110202", serialized)  # medium/low YARA metadata
+        self.assertNotIn("40101", serialized)  # successful login
+        self.assertNotIn("rule.level", serialized)
+        self.assertIn("data.win.system.message", serialized)
         self.assertEqual(
             monitor["triggers"][0]["condition"]["script"]["source"],
             "ctx.results[0].hits.total.value > 0",
         )
+        message = json.loads(
+            monitor["triggers"][0]["actions"][0]["message_template"]["source"]
+        )["text"]
+        self.assertIn("WAZUH MALWARE DETECTION(S)", message)
+
+    def test_windows_defender_filter_requires_a_malware_family_not_just_rule_62123(self) -> None:
+        detection_filter = MODULE.build_malware_detection_filter()
+        windows_filter = detection_filter["bool"]["should"][1]
+        self.assertEqual(
+            windows_filter["bool"]["filter"][0]["terms"]["rule.id"],
+            ["62113", "62123"],
+        )
+        message_filter = windows_filter["bool"]["filter"][1]["bool"]
+        self.assertEqual(message_filter["minimum_should_match"], 1)
+        phrases = [
+            item["match_phrase"]["data.win.system.message"]
+            for item in message_filter["should"]
+        ]
+        self.assertIn("Name: Virus", phrases)
+        self.assertIn("Category: Virus", phrases)
+        self.assertNotIn("Name: PUA", phrases)
+        self.assertNotIn("Category: Potentially unwanted software", phrases)
 
     def test_monitor_uses_expected_malware_filter_for_idempotency(self) -> None:
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890")
@@ -206,7 +230,7 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         payload = call.kwargs["payload"]
         self.assertEqual(
             payload["inputs"][0]["search"]["query"]["query"]["bool"]["filter"][1],
-            {"terms": {"rule.id": list(MODULE.MALWARE_RULE_IDS)}},
+            MODULE.build_malware_detection_filter(),
         )
         self.assertEqual(payload["triggers"][0]["id"], "existing-trigger-id")
         self.assertEqual(
