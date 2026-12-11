@@ -1,6 +1,6 @@
 # Windows Endpoint Implementation
 
-A Windows-specific implementation of the VM security package, separate from the Linux scripts.
+A Windows-specific implementation of the cross-platform VM security package, separate from the Linux scripts. The Linux deployment remains under the repository root and is documented in [README.md](../README.md).
 
 ## Design
 
@@ -10,7 +10,7 @@ A Windows-specific implementation of the VM security package, separate from the 
 - Wazuh collects the native Microsoft Defender Operational event channel. Built-in Defender decoders and rules are used; custom decoders are not required.
 - Windows Security Auditing and Event Logs replace Linux Auditd.
 - Wazuh Syscollector provides OS/software inventory; Wazuh FIM monitors selected file and registry persistence locations.
-- YARA remains an optional supplemental scanner for operator-supplied rules.
+- YARA is not installed or scheduled by the current Windows installer. It may be considered as a future optional supplemental scanner if a Windows-specific implementation is developed and tested.
 
 ## Supported systems
 
@@ -59,7 +59,7 @@ sudo chown wazuh:wazuh /var/ossec/etc/shared/windows-servers/agent.conf
 sudo chmod 0640 /var/ossec/etc/shared/windows-servers/agent.conf
 ~~~
 
-This enables Defender Operational event collection and FIM for a small set of persistence-related directories and registry keys. The standard Security, System and Application channels are already collected by default by the Wazuh Agent.
+This enables Defender Operational event collection and FIM for a small set of persistence-related directories and registry keys. The standard Security, System and Application channels are collected by default by the Wazuh Agent. The configuration in this repository adds the Defender Operational channel. Wazuh Syscollector is enabled by default; the project does not duplicate the default inventory block.
 
 Wazuh provides built-in Windows Defender rules in the 62100–62599 range. Avoid duplicate custom rules unless an additional detection requirement is identified. Syscollector is enabled by default and supplies Windows software inventory for Wazuh Vulnerability Detection.
 
@@ -101,8 +101,14 @@ The Wazuh Agent collects standard Security, System and Application channels. For
 
 This package does not silently alter domain/MDM audit policies. Process command-line auditing increases event volume and can record sensitive command arguments; apply an approved policy and retention period.
 
+## Relationship to the Linux implementation
+
+The Windows package does not modify or replace the Linux installer. Linux continues to use ClamAV/FreshClam, Auditd and classic YARA with the Linux project rules. Windows uses Defender and native Windows telemetry. Both endpoints report to the same Wazuh Manager, but the project currently maintains separate Manager group configuration and platform-specific detection workflows.
+
+The custom **Linux VM Security** Dashboard saved objects are Linux-rule-specific and do not currently aggregate Windows Defender events. Use Wazuh's built-in Windows Defender rules and Security Events/Discover views for Windows investigations. A unified cross-platform dashboard is not included yet.
+
 ## Defender Antivirus vs. Defender for Endpoint
 
 This implementation uses Microsoft Defender Antivirus and its local PowerShell/event-log interface. It does not require Microsoft Defender for Endpoint (MDE). MDE is a separate endpoint detection/response service; advanced EDR investigation and response depend on the organization's MDE licensing and onboarding. Local Defender Antivirus alone does not provide all MDE cloud EDR capabilities.
 
-YARA is optional for operator-managed rules that add value beyond Defender. No third-party YARA pack is downloaded automatically.
+YARA is not part of the current Windows deployment. Do not assume the Windows installer downloads, configures or runs YARA; a future Windows YARA module would need its own tested PowerShell integration, rule lifecycle and event schema.
