@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import getpass
 import json
 import os
 import re
@@ -161,12 +160,11 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
 
 
 def tty_input(prompt: str, default: str = "") -> str:
-    """Read one line from stdin, which setup.sh attaches directly to /dev/tty."""
+    """Prompt only for the exceptional legacy-CA compatibility decision."""
     prompt_text = prompt
     if default:
         prompt_text += f" [{default}]"
     prompt_text += ": "
-
     if not sys.stdin.isatty():
         raise SetupError(
             "Telegram setup did not receive an interactive terminal. "
@@ -181,17 +179,17 @@ def tty_input(prompt: str, default: str = "") -> str:
         ) from exc
     return value or default
 
-def prompt_secret(prompt: str) -> str:
-    try:
-        value = getpass.getpass(prompt)
-    except (EOFError, OSError) as exc:
-        reason = getattr(exc, "strerror", None) or str(exc)
-        raise SetupError(
-            "Could not read a hidden value from the terminal: "
-            f"{reason}. Use an interactive SSH session with a PTY."
-        ) from exc
-    return value.strip()
 
+def setup_value(name: str, label: str, default: str | None = None) -> str:
+    """Read a value collected by the Bash wrapper; never prompt from Python."""
+    if name not in os.environ:
+        raise SetupError(
+            f"Missing {label}. Run this helper through wazuh-manager/setup.sh."
+        )
+    value = os.environ[name].strip()
+    if not value and default is None:
+        raise SetupError(f"{label} cannot be empty.")
+    return value if value else (default or "")
 
 def build_ssl_context(ca_path: str) -> ssl.SSLContext:
     if ca_path:
@@ -420,26 +418,16 @@ def main() -> int:
         print("This creates an OpenSearch webhook channel and a 1-minute critical-alert monitor.")
         print("The monitor sends Wazuh rule-level 12+ alerts from wazuh-alerts-*.\n")
 
-        indexer_url = tty_input("Wazuh Indexer HTTPS URL", "https://localhost:9200").strip()
-        indexer_user = tty_input("Indexer API username", "admin").strip()
-        indexer_password = tty_input("Indexer API password")
-        if not indexer_password:
-            raise SetupError("Indexer API password cannot be empty.")
-
-        default_ca = "/etc/wazuh-indexer/certs/root-ca.pem"
-        if not Path(default_ca).is_file():
-            default_ca = ""
-        ca_path = tty_input(
-            "Indexer CA certificate path (blank uses system trust)", default_ca
-        ).strip()
-
-        bot_token = prompt_secret("Telegram bot token: ")
-        chat_id = tty_input(
-            "Telegram chat ID (numeric; include -100 prefix for groups)"
-        ).strip()
-        thread_id = tty_input(
-            "Telegram topic/thread ID (leave blank for general chat)"
-        ).strip()
+        # All ordinary inputs are collected by Bash from /dev/tty before
+        # Python starts. This avoids Python stdin/getpass differences between
+        # direct terminals, SSH PTYs and the curl | sudo bash bootstrap.
+        indexer_url = setup_value("VMSEC_INDEXER_URL", "Wazuh Indexer HTTPS URL")
+        indexer_user = setup_value("VMSEC_INDEXER_USERNAME", "Indexer API username")
+        indexer_password = setup_value("VMSEC_INDEXER_PASSWORD", "Indexer API password")
+        ca_path = setup_value("VMSEC_INDEXER_CA", "Indexer CA certificate path", default="")
+        bot_token = setup_value("VMSEC_TELEGRAM_BOT_TOKEN", "Telegram bot token")
+        chat_id = setup_value("VMSEC_TELEGRAM_CHAT_ID", "Telegram chat ID")
+        thread_id = setup_value("VMSEC_TELEGRAM_THREAD_ID", "Telegram topic/thread ID", default="")
 
         if not re.fullmatch(r"\d+:[A-Za-z0-9_-]+", bot_token):
             raise SetupError("The Telegram bot token does not have the expected format.")
