@@ -1,8 +1,14 @@
-# Optional Auditd and YARA detection profiles
+# Linux Auditd and YARA detection profiles; Windows Defender integration
 
-This package selectively extends its original Linux endpoint telemetry using detection concepts reviewed in the public [SOCFortress Wazuh-Rules](https://github.com/socfortress/Wazuh-Rules) repository, especially its [Auditd](https://github.com/socfortress/Wazuh-Rules/tree/main/Auditd) and [YARA](https://github.com/socfortress/Wazuh-Rules/tree/main/Yara) examples.
+The Linux implementation selectively extends endpoint telemetry using detection concepts reviewed in the public [SOCFortress Wazuh-Rules](https://github.com/socfortress/Wazuh-Rules) repository, especially its [Auditd](https://github.com/socfortress/Wazuh-Rules/tree/main/Auditd) and [YARA](https://github.com/socfortress/Wazuh-Rules/tree/main/Yara) examples.
 
 The implementation here is maintained independently. It does not run the SOCFortress bulk installer, copy its XML rule files, disable Wazuh's default Auditd decoders, or replace the Wazuh default ruleset. The SOCFortress repository's top-level listing currently has no root LICENSE file; check the upstream terms and attribution requirements before redistributing any upstream file directly. The YARA scanner in this project continues to emit JSON Lines rather than SOCFortress's `wazuh-yara:` text format.
+
+## Platform scope
+
+The Auditd profile and YARA metadata event integration described below are **Linux-only**. They are controlled by `ENABLE_AUDITD_ENHANCED_PROFILE` and `ENABLE_YARA_METADATA_PROFILE` in the Linux endpoint and Manager profile files.
+
+The separate Windows implementation uses Microsoft Defender Antivirus and Windows Event Channels. Its Manager shared Agent configuration collects `Microsoft-Windows-Windows Defender/Operational`, and Wazuh's built-in Windows Defender decoders/rules classify those records. The current Windows installer does not install YARA, ClamAV, Auditd or Sysmon, and it does not add custom Windows Defender rule IDs. See [Windows endpoint implementation](../windows/README.md) and [Wazuh's Defender collection guide](https://documentation.wazuh.com/current/user-manual/capabilities/malware-detection/win-defender-logs-collection.html).
 
 ## Enablement
 
@@ -65,9 +71,17 @@ The Manager profile applies rule IDs 110200–110202 to map critical/high/medium
 
 YARA metadata is optional; rules without metadata still produce detection events. Use trusted YARA signatures and review their metadata before relying on severity mapping.
 
+## Windows Defender and native Windows auditing
+
+The Windows Agent group configuration collects the Defender Operational event channel using `eventchannel`. Wazuh documents built-in Windows Defender rules in the 62100–62599 range. The project deliberately reuses these rules instead of cloning or overriding them.
+
+The Agent also collects the standard Security, System and Application channels. For additional actor/process details, enable the required Windows Advanced Audit Policy settings through the organisation's approved GPO/MDM or endpoint policy. Recommended categories include account logon, logon/logoff, account and security-group management, process creation, and audit-policy changes. Process command-line inclusion can expose secrets in arguments and increase log volume; apply a controlled policy and retention period.
+
+The current Windows shared configuration enables Wazuh FIM on selected persistence-related directories and registry Run/RunOnce locations. This is not a full Windows file-system baseline. Add locations only after testing event volume and performance on representative endpoints.
+
 ## Validation
 
-On an endpoint:
+On a Linux endpoint:
 
     sudo ./tests/test-endpoint.sh
 
@@ -75,8 +89,10 @@ The offline test uses stub binaries and checks YARA metadata parsing:
 
     python3 tests/test-scanner.py
 
-On the Manager after applying the selected profiles:
+On the Wazuh Manager after applying the selected Linux profiles:
 
     sudo ./test-rules.sh
+
+The Windows package has a static CI validation script (`python3 tests/test-windows-package.py`). It does not replace an end-to-end Windows test: verify a Defender event reaches the Manager and matches the built-in Windows Defender rules on a Windows pilot.
 
 The Auditd test input is synthetic. Confirm the actual decoder and matched rule ID on the target Wazuh Manager using `wazuh-logtest`; do not assume a synthetic test proves end-to-end event delivery.
