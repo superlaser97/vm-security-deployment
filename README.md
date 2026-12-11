@@ -160,7 +160,7 @@ Run an elevated Windows PowerShell 5.1 session on the VM:
 git clone https://github.com/superlaser97/vm-security-deployment.git
 cd vm-security-deployment
 Set-ExecutionPolicy -Scope Process Bypass
-.\\windows\\deploy.ps1 -Manager \"wazuh-manager.example.internal\"
+.\windows\deploy.ps1 -Manager \"wazuh-manager.example.internal\"
 ```
 
 The installer checks the Windows/Defender state, downloads the official Wazuh Agent MSI, validates its Authenticode signature and enrolls a new Agent in `windows-servers`. Existing Agent installations are not silently re-enrolled or repointed. The default Windows profile uses Defender events and selected FIM paths/registry keys; it does not install ClamAV or Sysmon. Full instructions and limitations are in [windows/README.md](windows/README.md).
@@ -244,7 +244,7 @@ Create the Windows group and copy its shared configuration on the Wazuh master:
 ```bash
 sudo /var/ossec/bin/agent_groups -a -g windows-servers -q
 sudo install -d -o wazuh -g wazuh -m 0750 /var/ossec/etc/shared/windows-servers
-sudo install -o wazuh -g wazuh -m 0640 wazuh-manager/windows/agent.conf /var/ossec/etc/shared/windows-servers/agent.conf
+sudo install -o wazuh -g wazuh -m 0640 windows/agent.conf /var/ossec/etc/shared/windows-servers/agent.conf
 sudo /var/ossec/bin/verify-agent-conf -f /var/ossec/etc/shared/windows-servers/agent.conf
 sudo systemctl restart wazuh-manager
 ```
@@ -293,7 +293,7 @@ Run in an elevated PowerShell session:
 Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
 Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 20
 Get-Service WazuhSvc
-Get-Content "$env:ProgramFiles(x86)\\ossec-agent\\ossec.log" -Tail 50
+Get-Content "$env:ProgramFiles(x86)\ossec-agent\ossec.log" -Tail 50
 ```
 
 See [Windows endpoint implementation](windows/README.md) for on-demand scan and event collection checks.
@@ -306,6 +306,7 @@ From the repository root, the offline test suite includes:
 python3 tests/test-scanner.py
 python3 tests/test-rule-files.py
 python3 tests/test-deployment-config.py
+python3 tests/test-windows-package.py
 bash tests/test-idempotency.sh
 ```
 
