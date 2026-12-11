@@ -73,6 +73,7 @@ if [[ "$REMOVE_AGENT" == true ]]; then
     systemctl disable --now wazuh-agent || log "WARNING: Could not stop or disable wazuh-agent."
   fi
   if command -v dpkg-query >/dev/null 2>&1 && dpkg-query -W wazuh-agent >/dev/null 2>&1; then
+    if apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark unhold wazuh-agent >/dev/null; fi
     apt-get remove -y wazuh-agent
   elif command -v rpm >/dev/null 2>&1 && rpm -q wazuh-agent >/dev/null 2>&1; then
     if command -v dnf >/dev/null 2>&1; then dnf remove -y wazuh-agent; else yum remove -y wazuh-agent; fi
