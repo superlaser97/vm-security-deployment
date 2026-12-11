@@ -23,9 +23,11 @@ YARA rule content is not included. Operators are responsible for selecting, revi
 
 | Platform | Supported releases |
 |---|---|
-| Linux | Ubuntu 22.04/24.04, Debian 12/13, Rocky Linux 9, AlmaLinux 9 and RHEL 9. |
+| Linux | Ubuntu 22.04/24.04/26.04 LTS, Debian 12/13, Rocky Linux 9, AlmaLinux 9 and RHEL 9. Ubuntu 26.04.1 is included under 26.04 LTS. |
 | Windows | 64-bit Windows 10/11 and Windows Server 2016 or later. |
 | Wazuh | Existing Wazuh 4.x Manager. Keep Agent and Manager versions compatible. |
+
+Ubuntu 26.04 LTS is supported by the installer: the Wazuh 4.14.11 Agent package is published for Ubuntu, and the Ubuntu 26.04 repositories provide the required ClamAV, FreshClam, Auditd, audispd-plugins and YARA packages. Package availability has been checked against the Ubuntu archive; the full deployment still needs an end-to-end test on the exact image before broad deployment. Ubuntu 26.10 is not yet in the supported list.
 
 Validate the exact operating-system image and Wazuh version in a test VM before broad deployment.
 

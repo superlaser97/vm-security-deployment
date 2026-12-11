@@ -49,6 +49,9 @@ jobs:
       - name: Run offline scanner test
         run: python3 tests/test-scanner.py
 
+      - name: Validate supported operating-system matrix
+        run: bash tests/test-os-support.sh
+
       - name: Validate deployment profile wiring
         run: python3 tests/test-deployment-config.py
 
