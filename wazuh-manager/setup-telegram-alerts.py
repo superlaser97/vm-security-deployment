@@ -188,7 +188,7 @@ def tty_input(prompt: str, default: str = "") -> str:
                 character = os.read(fd, 1)
                 if not character:
                     raise EOFError
-                if character in (b"\\n", b"\\r"):
+                if character in (b"\n", b"\r"):
                     break
                 entered.extend(character)
             value = entered.decode("utf-8")
