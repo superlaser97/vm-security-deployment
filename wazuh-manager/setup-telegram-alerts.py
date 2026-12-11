@@ -161,41 +161,33 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
 
 
 def tty_input(prompt: str, default: str = "") -> str:
-    """Read a prompt without buffered read/write switching on the controlling TTY.
+    """Read a complete line from stdin or the controlling terminal.
 
     The bootstrap is commonly invoked as curl | sudo bash, so stdin is the
-    installer pipe rather than the user's terminal. Opening /dev/tty with
-    Python's buffered r+ mode is unsafe here: switching that non-seekable
-    character device from write to read can raise "File or stream is not
-    seekable". Use its file descriptor directly instead.
+    installer pipe rather than the user's terminal. In that case, open
+    /dev/tty read-only and use readline(); do not switch a buffered r+ stream
+    between reading and writing, or perform byte-at-a-time terminal reads.
     """
     prompt_text = prompt
     if default:
         prompt_text += f" [{default}]"
     prompt_text += ": "
 
-    fd: int | None = None
     try:
         if sys.stdin.isatty():
             value = input(prompt_text)
         else:
-            fd = os.open("/dev/tty", os.O_RDWR | getattr(os, "O_NOCTTY", 0))
-            if not os.isatty(fd):
-                raise OSError("the controlling device is not a TTY")
-            os.write(fd, prompt_text.encode("utf-8"))
-            entered = bytearray()
-            while True:
-                character = os.read(fd, 1)
-                if not character:
+            with open("/dev/tty", "r", encoding="utf-8", buffering=1) as tty:
+                sys.stderr.write(prompt_text)
+                sys.stderr.flush()
+                value = tty.readline()
+                if value == "":
                     raise EOFError
-                if character in (b"\n", b"\r"):
-                    break
-                entered.extend(character)
-            value = entered.decode("utf-8")
+                value = value.rstrip("\\r\\n")
     except OSError as exc:
         reason = getattr(exc, "strerror", None) or str(exc)
         raise SetupError(
-            "Cannot access an interactive terminal (/dev/tty): "
+            "Cannot read an interactive terminal (/dev/tty): "
             f"{reason}. This usually means the SSH session has no allocated PTY. "
             "Reconnect with a PTY, or download manager-install.sh to a file and run "
             "it with sudo bash so standard input remains attached to your terminal."
@@ -205,9 +197,6 @@ def tty_input(prompt: str, default: str = "") -> str:
             "No input was received from the terminal. Run the Manager installer "
             "from an interactive SSH session with a PTY."
         ) from exc
-    finally:
-        if fd is not None:
-            os.close(fd)
     return value or default
 
 def prompt_secret(prompt: str) -> str:
