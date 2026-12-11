@@ -86,37 +86,19 @@ class TelegramAlertingConfigTests(unittest.TestCase):
             )
         )
 
-    def test_terminal_prompt_uses_tty_stdin_when_available(self) -> None:
-        fake_stdin = io.StringIO("https://indexer.example:9200" + chr(10))
+    def test_terminal_prompt_reads_from_tty_stdin(self) -> None:
+        fake_stdin = io.StringIO("https://indexer.example:9200\\n")
         fake_stdin.isatty = lambda: True
         with patch.object(MODULE.sys, "stdin", fake_stdin):
-            with patch("builtins.open", side_effect=AssertionError("should not open /dev/tty")):
-                value = MODULE.tty_input("Indexer URL", "https://localhost:9200")
+            value = MODULE.tty_input("Indexer URL", "https://localhost:9200")
         self.assertEqual(value, "https://indexer.example:9200")
 
-    def test_terminal_prompt_reads_complete_line_from_read_only_tty(self) -> None:
-        fake_stdin = io.StringIO("")
-        fake_stdin.isatty = lambda: False
-        terminal = io.StringIO("https://indexer.example:9200\\n")
-        stderr = io.StringIO()
-        with patch.object(MODULE.sys, "stdin", fake_stdin):
-            with patch.object(MODULE.sys, "stderr", stderr):
-                with patch("builtins.open", return_value=terminal) as open_tty:
-                    value = MODULE.tty_input("Indexer URL")
-        self.assertEqual(value, "https://indexer.example:9200")
-        open_tty.assert_called_once_with(
-            "/dev/tty", "r", encoding="utf-8", buffering=1
-        )
-        self.assertEqual(stderr.getvalue(), "Indexer URL: ")
-
-
-    def test_terminal_prompt_explains_when_no_tty_is_available(self) -> None:
+    def test_terminal_prompt_rejects_non_tty_stdin_instead_of_hanging(self) -> None:
         fake_stdin = io.StringIO("")
         fake_stdin.isatty = lambda: False
         with patch.object(MODULE.sys, "stdin", fake_stdin):
-            with patch("builtins.open", side_effect=OSError(6, "No such device or address")):
-                with self.assertRaisesRegex(MODULE.SetupError, "allocated PTY"):
-                    MODULE.tty_input("Indexer URL")
+            with self.assertRaisesRegex(MODULE.SetupError, "did not receive an interactive terminal"):
+                MODULE.tty_input("Indexer URL")
 
     def test_missing_ca_key_usage_error_is_detected_specifically(self) -> None:
         class LegacyCAError(Exception):
