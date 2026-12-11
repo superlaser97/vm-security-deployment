@@ -129,7 +129,10 @@ fi
 ROLLBACK_NEEDED=false
 if [[ "$DO_TELEGRAM" == true ]]; then
   log "Configuring Telegram notification channel and critical-alert monitor through the Wazuh Indexer API."
-  python3 "$BASE_DIR/setup-telegram-alerts.py"
+  [[ -r /dev/tty ]] || fail "Telegram setup requires an interactive terminal. Reconnect with SSH PTY allocation enabled."
+  # The bootstrap is commonly invoked through curl | sudo bash, so script stdin
+  # is a pipe. Attach the helper directly to the controlling terminal instead.
+  python3 "$BASE_DIR/setup-telegram-alerts.py" < /dev/tty
 fi
 log "Manager setup completed."
 [[ "$DO_LINUX" != true ]] || log "Linux endpoints: use group '$LINUX_GROUP'."
