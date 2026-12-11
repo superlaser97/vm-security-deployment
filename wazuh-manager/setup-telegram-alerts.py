@@ -26,6 +26,35 @@ class SetupError(RuntimeError):
     pass
 
 
+class LegacyCACompatibilityRequired(SetupError):
+    """Raised when OpenSSL strict mode rejects a trusted legacy CA certificate."""
+
+
+def disable_x509_strict(context: ssl.SSLContext) -> bool:
+    """Disable only OpenSSL's RFC 5280 strict checks for a user-approved legacy CA.
+
+    Certificate verification and hostname checking remain enabled. This does not
+    make an untrusted certificate trusted and must only be used after the operator
+    explicitly approves the compatibility warning.
+    """
+    strict_flag = getattr(ssl, "VERIFY_X509_STRICT", 0)
+    if not strict_flag or not (context.verify_flags & strict_flag):
+        return False
+    context.verify_flags &= ~strict_flag
+    return True
+
+
+def is_missing_ca_key_usage_error(exc: BaseException) -> bool:
+    """Match only OpenSSL's specific missing-CA-keyUsage verification failure."""
+    reason = getattr(exc, "reason", exc)
+    message = str(reason)
+    verify_code = getattr(reason, "verify_code", None)
+    return (
+        verify_code == 92
+        or "CA cert does not include key usage extension" in message
+    )
+
+
 def build_channel_config(bot_token: str) -> dict[str, Any]:
     """Return the OpenSearch Notifications webhook configuration."""
     return {
@@ -214,6 +243,11 @@ def request_json(
         detail = exc.read().decode("utf-8", errors="replace")
         raise SetupError(f"HTTP {exc.code} from {safe_url}: {detail[:1200]}") from exc
     except (urllib.error.URLError, TimeoutError, ssl.SSLError) as exc:
+        if is_missing_ca_key_usage_error(exc):
+            raise LegacyCACompatibilityRequired(
+                "OpenSSL strict X.509 validation rejected the supplied CA because "
+                "it does not contain a keyUsage extension allowing certificate signing."
+            ) from exc
         raise SetupError(f"Could not reach {safe_url}: {exc}") from exc
     if not body:
         return {}
@@ -432,9 +466,48 @@ def main() -> int:
         context = build_ssl_context(ca_path)
         api = OpenSearchAPI(indexer_url, indexer_user, indexer_password, context)
 
-        # Verify credentials and both required plugins before changing configuration.
-        api.request("/")
-        print("Indexer authentication and TLS validation succeeded.")
+        # Verify credentials and TLS before changing configuration. Python 3.13+
+        # enables OpenSSL strict X.509 checks by default; older private/Wazuh CAs
+        # that omit keyUsage can fail despite being explicitly trusted by this user.
+        try:
+            api.request("/")
+        except LegacyCACompatibilityRequired:
+            print(
+                "\nWARNING: The supplied CA certificate is missing its keyUsage extension."
+            )
+            print(
+                "This is a legacy/non-RFC-5280 CA profile. The recommended fix is to "
+                "reissue the CA certificate with critical keyUsage=keyCertSign,cRLSign "
+                "and ensure the Indexer certificate is issued by that CA."
+            )
+            print(
+                "Alternatively, you may explicitly permit this run to use OpenSSL's "
+                "less-strict X.509 validation for the Indexer connection only."
+            )
+            print(
+                "CA trust, certificate-chain validation, certificate validity checks, "
+                "and hostname verification remain enabled; strict RFC 5280 checks are relaxed."
+            )
+            consent = tty_input(
+                "Proceed with legacy CA compatibility for this run? [y/N]", "N"
+            ).strip().lower()
+            if consent not in {"y", "yes"}:
+                raise SetupError(
+                    "Strict certificate validation was retained. Reissue the CA with "
+                    "a keyUsage extension, or rerun and explicitly approve legacy compatibility."
+                )
+            if not disable_x509_strict(api.context):
+                raise SetupError(
+                    "This Python/OpenSSL build does not expose VERIFY_X509_STRICT; "
+                    "reissue the CA certificate with the required keyUsage extension."
+                )
+            api.request("/")
+            print(
+                "Indexer TLS validation succeeded using the explicitly approved "
+                "legacy-CA compatibility setting for this run."
+            )
+        else:
+            print("Indexer authentication and TLS validation succeeded.")
         api.request(
             f"{MONITOR_ENDPOINT}/_search",
             method="POST",
