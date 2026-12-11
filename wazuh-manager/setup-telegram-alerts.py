@@ -17,7 +17,19 @@ from typing import Any
 CHANNEL_ID = "vm-security-telegram"
 CHANNEL_NAME = "VM Security Telegram"
 MONITOR_NAME = "VM Security Telegram Critical Alerts"
-MIN_WAZUH_LEVEL = 12
+# Only these Wazuh rules represent malware or threat detections in the
+# supported endpoint integrations. Do not use rule.level as the selector:
+# unrelated events (for example successful logins) can also have level >= 12.
+MALWARE_RULE_IDS = (
+    "100500",  # Linux ClamAV detection
+    "100501",  # Linux YARA base detection
+    "110200",  # Linux YARA critical
+    "110201",  # Linux YARA high
+    "110202",  # Linux YARA medium/low
+    "62113",   # Windows Defender: engine found malware/PUP (event 1006)
+    "62122",   # Windows Defender: suspicious behaviour (event 1015)
+    "62123",   # Windows Defender: detected PUP/malware (event 1116)
+)
 MONITOR_ENDPOINT = "/_plugins/_alerting/monitors"
 NOTIFICATIONS_ENDPOINT = "/_plugins/_notifications"
 
@@ -71,10 +83,11 @@ def build_channel_config(bot_token: str) -> dict[str, Any]:
 
 
 def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[str, Any]:
-    """Build a query-level monitor for Wazuh critical (rule level >= 12) alerts."""
+    """Build a monitor limited to known ClamAV, YARA and Defender detections."""
     message_text = (
-        "🚨 WAZUH CRITICAL SECURITY ALERT(S)\n"
-        "The following Wazuh alert(s) were detected in the last minute:\n\n"
+        "🚨 WAZUH MALWARE / THREAT DETECTION(S)\n"
+        "The following malware or suspicious-behaviour detections were recorded "
+        "in the last minute:\n\n"
         "{{#ctx.results.0.hits.hits}}"
         "Agent: {{_source.agent.name}}\n"
         "IP: {{_source.agent.ip}}\n"
@@ -121,8 +134,8 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
                                         }
                                     },
                                     {
-                                        "range": {
-                                            "rule.level": {"gte": MIN_WAZUH_LEVEL}
+                                        "terms": {
+                                            "rule.id": list(MALWARE_RULE_IDS)
                                         }
                                     },
                                 ]
@@ -134,7 +147,7 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
         ],
         "triggers": [
             {
-                "name": "Critical Wazuh alert",
+                "name": "Malware or threat detection",
                 "severity": "1",
                 "condition": {
                     "script": {
@@ -144,7 +157,7 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
                 },
                 "actions": [
                     {
-                        "name": "Send critical alert to Telegram",
+                        "name": "Send malware detection to Telegram",
                         "destination_id": channel_id,
                         "message_template": {
                             "source": json.dumps(telegram_payload, ensure_ascii=False),
@@ -345,6 +358,7 @@ def _configure_channel(api: OpenSearchAPI, bot_token: str) -> str:
 def monitor_matches_settings(
     monitor_source: dict[str, Any], channel_id: str, chat_id: str, thread_id: str
 ) -> bool:
+    """Return whether the existing monitor points to the configured chat/topic."""
     for trigger in monitor_source.get("triggers", []):
         for action in trigger.get("actions", []):
             if action.get("destination_id") != channel_id:
@@ -360,9 +374,27 @@ def monitor_matches_settings(
     return False
 
 
+def monitor_has_current_malware_filter(monitor_source: dict[str, Any]) -> bool:
+    """Check that the existing monitor selects the current malware rule allowlist."""
+    inputs = monitor_source.get("inputs", [])
+    if not inputs:
+        return False
+    search_query = inputs[0].get("search", {}).get("query", {})
+    bool_query = search_query.get("query", {}).get("bool", {})
+    filters = bool_query.get("filter", [])
+    if isinstance(filters, dict):
+        filters = [filters]
+    expected_ids = list(MALWARE_RULE_IDS)
+    return any(
+        item.get("terms", {}).get("rule.id") == expected_ids
+        for item in filters
+        if isinstance(item, dict)
+    )
+
+
 def find_existing_monitor(
     api: OpenSearchAPI, channel_id: str, chat_id: str, thread_id: str
-) -> str | None:
+) -> dict[str, Any] | None:
     search_result = api.request(
         f"{MONITOR_ENDPOINT}/_search",
         method="POST",
@@ -375,7 +407,8 @@ def find_existing_monitor(
     exact_hits = []
     for hit in hits:
         document = hit.get("_source", {})
-        # OpenSearch stores monitor fields inside the top-level "monitor" object.
+        # OpenSearch stores monitor fields either directly in _source or under
+        # a nested "monitor" object depending on the plugin/indexer version.
         source = document.get("monitor", document)
         if source.get("name") == MONITOR_NAME:
             exact_hits.append((hit, source))
@@ -385,11 +418,21 @@ def find_existing_monitor(
     hit, source = exact_hits[0]
     if not monitor_matches_settings(source, channel_id, chat_id, thread_id):
         raise SetupError(
-            f"A monitor named '{MONITOR_NAME}' already exists with different settings or a "
-            "different notification destination. Review or remove that monitor in OpenSearch "
-            "Alerting, then rerun to apply the new Telegram chat/topic."
+            f"A monitor named '{MONITOR_NAME}' already exists with a different "
+            "notification destination or chat/topic. Review it in OpenSearch "
+            "Alerting before rerunning; it was not modified."
         )
-    return str(hit.get("_id", ""))
+    monitor_id = str(hit.get("_id", ""))
+    if not monitor_id:
+        raise SetupError(
+            f"OpenSearch found '{MONITOR_NAME}' but did not return its monitor ID."
+        )
+    return {
+        "id": monitor_id,
+        "seq_no": hit.get("_seq_no"),
+        "primary_term": hit.get("_primary_term"),
+        "source": source,
+    }
 
 
 def configure_monitor(
@@ -397,29 +440,68 @@ def configure_monitor(
     channel_id: str,
     chat_id: str,
     thread_id: str,
-    existing_monitor_id: str | None = None,
+    existing_monitor: dict[str, Any] | None = None,
 ) -> str:
-    if existing_monitor_id:
-        print("The managed critical-alert monitor already exists with these Telegram settings; leaving it unchanged.")
-        return existing_monitor_id
+    expected_monitor = build_monitor(channel_id, chat_id, thread_id)
+    if existing_monitor:
+        monitor_id = str(existing_monitor["id"])
+        current_source = existing_monitor["source"]
+        if monitor_has_current_malware_filter(current_source):
+            print(
+                "The managed critical-alert monitor already uses the malware-only "
+                "rule filter and these Telegram settings; leaving it unchanged."
+            )
+            return monitor_id
+
+        # Preserve OpenSearch-generated IDs and state metadata when replacing
+        # the managed monitor's old severity-only query with the malware allowlist.
+        update_payload = expected_monitor
+        update_payload["enabled"] = current_source.get("enabled", True)
+        for key in ("enabled_time", "schema_version", "user", "rbac_roles"):
+            if key in current_source:
+                update_payload[key] = current_source[key]
+
+        old_triggers = current_source.get("triggers", [])
+        if old_triggers and update_payload.get("triggers"):
+            old_trigger = old_triggers[0]
+            new_trigger = update_payload["triggers"][0]
+            if old_trigger.get("id"):
+                new_trigger["id"] = old_trigger["id"]
+            old_actions = old_trigger.get("actions", [])
+            new_actions = new_trigger.get("actions", [])
+            if old_actions and new_actions and old_actions[0].get("id"):
+                new_actions[0]["id"] = old_actions[0]["id"]
+
+        update_path = f"{MONITOR_ENDPOINT}/{monitor_id}"
+        seq_no = existing_monitor.get("seq_no")
+        primary_term = existing_monitor.get("primary_term")
+        if seq_no is not None and primary_term is not None:
+            update_path += f"?if_seq_no={seq_no}&if_primary_term={primary_term}"
+        api.request(update_path, method="PUT", payload=update_payload)
+        print(
+            "Updated the existing Telegram monitor to send only malware and "
+            "threat detections."
+        )
+        return monitor_id
 
     result = api.request(
         MONITOR_ENDPOINT,
         method="POST",
-        payload=build_monitor(channel_id, chat_id, thread_id),
+        payload=expected_monitor,
     )
     monitor_id = result.get("_id")
     if not monitor_id:
         raise SetupError(f"OpenSearch did not return a monitor ID: {result}")
-    print(f"Created the critical-alert monitor (ID: {monitor_id}).")
+    print(f"Created the malware-detection monitor (ID: {monitor_id}).")
     return str(monitor_id)
+
 
 
 def main() -> int:
     try:
         print("\nTelegram notification setup")
-        print("This creates an OpenSearch webhook channel and a 1-minute critical-alert monitor.")
-        print("The monitor sends Wazuh rule-level 12+ alerts from wazuh-alerts-*.\n")
+        print("This creates an OpenSearch webhook channel and a 1-minute malware-detection monitor.")
+        print("The monitor filters for the project's ClamAV/YARA and Windows Defender detection rules.\n")
 
         # All ordinary inputs are collected by Bash from /dev/tty before
         # Python starts. This avoids Python stdin/getpass differences between
@@ -498,13 +580,13 @@ def main() -> int:
         print("Telegram test message delivered.")
 
         # Detect an existing monitor conflict before changing the channel configuration.
-        existing_monitor_id = find_existing_monitor(api, CHANNEL_ID, chat_id, thread_id)
+        existing_monitor = find_existing_monitor(api, CHANNEL_ID, chat_id, thread_id)
         channel_id = configure_channel(api, bot_token)
-        configure_monitor(api, channel_id, chat_id, thread_id, existing_monitor_id)
+        configure_monitor(api, channel_id, chat_id, thread_id, existing_monitor)
 
         print("\nTelegram alerting setup completed.")
         print("OpenSearch Dashboard: Alerting > Monitors > VM Security Telegram Critical Alerts")
-        print("Threshold: Wazuh rule.level >= 12 (critical), checked every minute.")
+        print("Filter: approved ClamAV, YARA and Windows Defender malware/threat detection rule IDs; checked every minute.")
         print("The bot token is stored in the OpenSearch Notifications webhook URL.")
         print("Restrict Indexer/Dashboard access to trusted administrators.")
         return 0
