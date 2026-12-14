@@ -179,8 +179,8 @@ REPO
     else
       log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
     fi
-  elif [[ "$OS_PKG_MANAGER" == pacman ]]; then
-    die "Wazuh Agent installation on Arch-family distributions is not implemented. No unofficial package source will be configured."
+  else
+    die "Wazuh Agent installation is not implemented for package manager: $OS_PKG_MANAGER."
   fi
 
   if [[ "$package_present" == true && -s /var/ossec/etc/client.keys ]]; then
