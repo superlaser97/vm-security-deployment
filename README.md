@@ -14,7 +14,8 @@ A simple way to add endpoint security monitoring to Linux and Windows virtual ma
 Run this on your **Wazuh Manager master** as root. It creates the standard Linux and Windows endpoint groups, installs this project's Linux detection rules, and applies the shared settings used by both platforms.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s --
+curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh -o manager-install.sh
+sudo bash manager-install.sh
 ```
 
 This does not install or upgrade Wazuh itself. In a Wazuh cluster, run it on the master only; Wazuh distributes the shared group settings to workers.
@@ -22,7 +23,7 @@ This does not install or upgrade Wazuh itself. In a Wazuh cluster, run it on the
 Optional: use custom group names or configure only one platform.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --linux-group linux-servers --windows-group windows-servers
+sudo bash manager-install.sh --linux-group linux-servers --windows-group windows-servers
 ```
 
 ## 2. Install on Linux VMs
@@ -30,10 +31,11 @@ curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment
 Run on each Linux VM you want to protect. Replace the example with the Manager or agent load-balancer address.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh | sudo bash -s -- --manager <WAZUH_MANAGER_IP_OR_DNS>
+curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh -o install.sh
+sudo bash install.sh --manager <WAZUH_MANAGER_IP_OR_DNS>
 ```
 
-The installer downloads the package and configures the endpoint. On supported Linux systems it installs or configures:
+The installer downloads the package and configures the endpoint. Downloading and running it separately keeps standard input connected to the terminal, so you can enter the Manager address when prompted. To use the prompt, run `sudo bash install.sh` without the `--manager` option. On supported Linux systems it installs or configures:
 
 - Wazuh Agent, connected to your Manager.
 - ClamAV with automatic signature updates.
