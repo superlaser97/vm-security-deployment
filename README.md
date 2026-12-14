@@ -43,7 +43,7 @@ The installer downloads the package and configures the endpoint. Downloading and
 - YARA scanning using rules that you provide.
 - A daily malware scan (default: 02:15 local time).
 
-Supported Linux releases: Ubuntu 22.04/24.04/26.04 LTS, Debian 12/13, Rocky Linux 9, AlmaLinux 9, RHEL 9, Oracle Linux 9, Fedora 44/45, openSUSE Leap 16. Amazon Linux 2023 and Arch-based distributions (Arch Linux, Manjaro and EndeavourOS) are not yet supported end-to-end: Amazon Linux still needs a verified YARA package source and Arch needs a vetted Wazuh Agent package source. Ubuntu 26.04.1 is included under 26.04 LTS. The VM needs root/sudo access and HTTPS access to the operating-system and Wazuh package repositories.
+Supported Linux releases: Ubuntu 22.04/24.04/26.04 LTS, Debian 12/13, Rocky Linux 9, RHEL 9, and Fedora 44/45. Ubuntu 26.04.1 is included under 26.04 LTS. Rocky Linux and RHEL use EPEL 9 for ClamAV packages; RHEL also requires CodeReady Builder. The VM needs root/sudo access and HTTPS access to the operating-system, EPEL (where applicable), and Wazuh package repositories.
 
 ## 3. Install on Windows VMs
 
