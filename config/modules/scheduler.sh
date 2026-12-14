@@ -64,7 +64,6 @@ ROTATE
   local cron_service
   case "$OS_PKG_MANAGER" in
     apt) cron_service=cron ;;
-    pacman) cron_service=cronie ;;
     *) cron_service=crond ;;
   esac
   systemctl enable "$cron_service"
