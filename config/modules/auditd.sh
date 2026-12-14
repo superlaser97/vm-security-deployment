@@ -119,9 +119,13 @@ RULES
     log "Managed Auditd files and every expected active key are unchanged; reload skipped"
   fi
 
-  systemctl enable auditd
-  if ! systemctl is-active --quiet auditd; then
-    systemctl start auditd || service auditd start
+  local audit_service=auditd
+  if ! systemctl cat auditd.service >/dev/null 2>&1 && systemctl cat audit.service >/dev/null 2>&1; then
+    audit_service=audit
+  fi
+  systemctl enable "$audit_service"
+  if ! systemctl is-active --quiet "$audit_service"; then
+    systemctl start "$audit_service" || service "$audit_service" start
   fi
   log "Auditd baseline and selected enhanced profile configured"
 }
