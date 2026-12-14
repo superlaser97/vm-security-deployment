@@ -67,7 +67,7 @@ The endpoint scanner reads the YARA rule metadata field `severity` (or `risk`). 
 
 The Windows implementation collects the `Microsoft-Windows-Windows Defender/Operational` event channel. Wazuh's built-in Windows Defender rules are defined in the 62100–62599 range in `0600-win-wdefender_rules.xml`. These IDs belong to the Wazuh ruleset, not to this project. The Windows Agent configuration and deployment instructions are in [windows/README.md](../windows/README.md).
 
-The Telegram malware monitor considers these Defender built-in rules:
+The Telegram detection-specific filter considers these Defender built-in rules below the general severity threshold:
 
 | Wazuh rule ID | Windows Event ID | Meaning |
 |---:|---:|---|
