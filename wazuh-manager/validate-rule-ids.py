@@ -58,18 +58,25 @@ for source in source_files:
             raise SystemExit(
                 f"Duplicate incoming rule ID {rule_id}: {incoming[rule_id]} and {source}"
             )
-        if rule_id in existing:
-            existing_path = pathlib.Path(existing[rule_id])
-            is_managed_login_override = (
-                rule_id == "40101"
-                and source.name == "linux_security_authentication_overrides.xml"
-                and element.attrib.get("overwrite", "").lower() == "yes"
-                and existing_path.is_relative_to(wazuh_home / "ruleset" / "rules")
-            )
-            if not is_managed_login_override:
+        is_login_override_source = (
+            rule_id == "40101"
+            and source.name == "linux_security_authentication_overrides.xml"
+        )
+        is_managed_login_override = False
+        if is_login_override_source:
+            if element.attrib.get("overwrite", "").lower() != "yes":
+                raise SystemExit("The managed rule 40101 override must set overwrite=\"yes\".")
+            existing_path = pathlib.Path(existing[rule_id]) if rule_id in existing else None
+            if existing_path is None or not existing_path.is_relative_to(wazuh_home / "ruleset" / "rules"):
                 raise SystemExit(
-                    f"Rule ID collision {rule_id}: incoming {source}; existing {existing[rule_id]}"
+                    "The managed login severity override requires Wazuh's built-in rule 40101 "
+                    "under ruleset/rules; the expected built-in rule was not found."
                 )
+            is_managed_login_override = True
+        if rule_id in existing and not is_managed_login_override:
+            raise SystemExit(
+                f"Rule ID collision {rule_id}: incoming {source}; existing {existing[rule_id]}"
+            )
         incoming[rule_id] = str(source)
         parent = element.find("if_sid")
         if parent is not None and parent.text:
