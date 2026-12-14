@@ -130,7 +130,7 @@ REPO
       log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
       if ! apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark hold wazuh-agent >/dev/null; fi
     fi
-  elif [[ "$OS_PKG_MANAGER" == dnf || "$OS_PKG_MANAGER" == zypper ]]; then
+  elif [[ "$OS_PKG_MANAGER" == dnf ]]; then
     local rpm_key="/etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH"
     install -d -m 0755 /etc/pki/rpm-gpg
     if [[ ! -s "$rpm_key" ]]; then
@@ -141,8 +141,7 @@ REPO
       mv -f "$key_tmp" "$rpm_key"
     fi
     rpm --import "$rpm_key"
-    if [[ "$OS_PKG_MANAGER" == dnf ]]; then
-      write_file_if_changed /etc/yum.repos.d/wazuh.repo 0644 <<'REPO'
+    write_file_if_changed /etc/yum.repos.d/wazuh.repo 0644 <<'REPO'
 [wazuh]
 gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH
@@ -150,17 +149,6 @@ enabled=0
 name=Wazuh repository
 baseurl=https://packages.wazuh.com/4.x/yum/
 REPO
-    else
-      write_file_if_changed /etc/zypp/repos.d/wazuh.repo 0644 <<'REPO'
-[wazuh]
-gpgcheck=1
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH
-enabled=1
-name=Wazuh repository
-baseurl=https://packages.wazuh.com/4.x/yum/
-REPO
-      zypper --non-interactive refresh wazuh
-    fi
 
     if package_is_installed wazuh-agent; then
       package_present=true
@@ -176,14 +164,7 @@ REPO
           log "WARNING: latest available Wazuh 4.x Agent selected; confirm compatibility with Manager."
           dnf install -y --enablerepo=wazuh wazuh-agent
         fi
-      else
-        if [[ -n "$WAZUH_AGENT_VERSION" ]]; then
-          zypper --non-interactive install "wazuh-agent=$WAZUH_AGENT_VERSION"
-        else
-          zypper --non-interactive install wazuh-agent
-        fi
-      fi
-      package_changed=true
+      fi      package_changed=true
     else
       log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
     fi
