@@ -8,12 +8,14 @@ JSON detections (ClamAV, YARA, scanner errors and integration tests) are childre
 
 ## Alert Level Classification
 
-| Severity | Wazuh Level | Description | Telegram Notification |
-|---|---|---|---|
-| **Critical** | `12–15` | Alerts demanding immediate attention. | Yes |
-| **High** | `8–11` | Alerts that should be addressed, but are non-urgent. | No |
-| **Medium** | `4–7` | Alerts that can be used in correlation or to help triage a Critical or High severity alert. | No |
-| **Low** | `0–3` | Informational alerts. | No |
+| Severity | Wazuh Level | Response expectation | Telegram Notification |
+|---|---:|---|---|
+| **Critical** | `12–15` | Requires immediate investigation and response. | Yes |
+| **High** | `8–11` | Should be investigated and addressed, but is non-urgent. | No |
+| **Medium** | `4–7` | Useful for correlation and supporting triage of higher-severity alerts. | No |
+| **Low** | `0–3` | Informational; review as context requires. | No |
+
+Telegram notifications are restricted to Critical alerts (levels `12–15`). All other levels remain searchable in Wazuh Dashboard/Indexer.
 
 ## Built-in successful system-user login rule adjustment
 
