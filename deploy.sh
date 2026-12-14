@@ -112,6 +112,7 @@ log "Starting Linux VM security deployment"
 detect_os
 log "Detected: $PRETTY_NAME ($OS_ID/$OS_VERSION_ID, family=$OS_FAMILY)"
 validate_os
+validate_agent_name "$WAZUH_AGENT_NAME"
 
 # util-linux is part of the supported package set but may be absent on a minimal
 # image. Install only this lock prerequisite before taking the deployment lock;

@@ -18,6 +18,20 @@ validate_os() {
   esac
 }
 
+# Wazuh rejects generic localhost-style agent names during enrollment. Validate
+# the effective name before installing packages or changing endpoint state.
+validate_agent_name() {
+  local agent_name="${1:-}"
+  local normalized="${agent_name,,}"
+  normalized="${normalized%.}"
+
+  case "$normalized" in
+    ""|localhost|localhost.*|localhost4|localhost4.*|localhost6|localhost6.*|"(none)"|none|unknown)
+      die "Generic Wazuh Agent name '$agent_name' is not allowed. Set a unique system hostname (for example: sudo hostnamectl set-hostname rocky10-server) and rerun the installer."
+      ;;
+  esac
+}
+
 pkg_install() {
   case "$OS_PKG_MANAGER" in
     apt) DEBIAN_FRONTEND=noninteractive apt-get install -y "$@" ;;

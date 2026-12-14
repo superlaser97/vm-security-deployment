@@ -70,3 +70,35 @@ grep -q "Unsupported release: ubuntu 26.10" <<< "$output" ||
   die "Ubuntu 26.10 was rejected for an unexpected reason: $output"
 
 printf '%s\n' "PASS: Ubuntu 26.10 is not listed as supported."
+
+check_agent_name_rejected() {
+  local name="$1" output
+  if output="$(bash -c '
+    source "$1"
+    die() { printf "%s\n" "$*" >&2; exit 1; }
+    validate_agent_name "$2"
+  ' _ "$ROOT/config/modules/common.sh" "$name" 2>&1)"; then
+    die "Generic agent name '$name' should have been rejected."
+  fi
+  grep -q "Generic Wazuh Agent name" <<< "$output" ||
+    die "Generic agent name '$name' was rejected for an unexpected reason: $output"
+  printf 'PASS: generic agent name %s is rejected.\n' "$name"
+}
+
+check_agent_name_accepted() {
+  local name="$1"
+  bash -c '
+    source "$1"
+    die() { printf "%s\n" "$*" >&2; exit 1; }
+    validate_agent_name "$2"
+  ' _ "$ROOT/config/modules/common.sh" "$name" ||
+    die "Valid agent name '$name' was rejected."
+  printf 'PASS: valid agent name %s is accepted.\n' "$name"
+}
+
+for name in localhost localhost.localdomain localhost4 localhost4.localdomain4 localhost6 localhost6.localdomain6 '(none)' unknown; do
+  check_agent_name_rejected "$name"
+done
+check_agent_name_accepted rocky10-test
+check_agent_name_accepted rocky10-test.example.internal
+check_agent_name_accepted 192.168.102.25
