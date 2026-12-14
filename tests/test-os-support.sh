@@ -10,22 +10,42 @@ die() {
 }
 
 check_supported() {
-  local distro="$1" version="$2"
+  local distro="$1" version="$2" family="$3" manager="$4"
   OS_ID="$distro"
   OS_VERSION_ID="$version"
   validate_os
-  printf 'PASS: %s %s\n' "$distro" "$version"
+  detect_family_test "$distro"
+  [[ "$OS_FAMILY" == "$family" && "$OS_PKG_MANAGER" == "$manager" ]] ||
+    die "$distro $version mapped to $OS_FAMILY/$OS_PKG_MANAGER, expected $family/$manager"
+  printf 'PASS: %s %s (%s/%s)\n' "$distro" "$version" "$family" "$manager"
 }
 
-check_supported ubuntu 22.04
-check_supported ubuntu 24.04
-check_supported ubuntu 26.04
-check_supported ubuntu 26.04.1
-check_supported debian 12
-check_supported debian 13
-check_supported rocky 9
-check_supported almalinux 9
-check_supported rhel 9
+detect_family_test() {
+  case "$1" in
+    ubuntu|debian) OS_FAMILY=debian; OS_PKG_MANAGER=apt ;;
+    rocky|almalinux|rhel|ol|fedora|amzn) OS_FAMILY=rhel; OS_PKG_MANAGER=dnf ;;
+    opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles) OS_FAMILY=suse; OS_PKG_MANAGER=zypper ;;
+    arch|manjaro|endeavouros) OS_FAMILY=arch; OS_PKG_MANAGER=pacman ;;
+  esac
+}
+
+check_supported ubuntu 22.04 debian apt
+check_supported ubuntu 24.04 debian apt
+check_supported ubuntu 26.04 debian apt
+check_supported ubuntu 26.04.1 debian apt
+check_supported debian 12 debian apt
+check_supported debian 13 debian apt
+check_supported rocky 9 rhel dnf
+check_supported almalinux 9 rhel dnf
+check_supported rhel 9 rhel dnf
+check_supported ol 9 rhel dnf
+check_supported fedora 44 rhel dnf
+check_supported fedora 45 rhel dnf
+check_supported amzn 2023 rhel dnf
+check_supported opensuse-leap 16.0 suse zypper
+check_supported arch rolling arch pacman
+check_supported manjaro rolling arch pacman
+check_supported endeavouros rolling arch pacman
 
 if output="$(bash -c '
   source "$1"
