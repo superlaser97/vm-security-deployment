@@ -116,19 +116,18 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         )["text"]
         self.assertIn("WAZUH SECURITY ALERT(S)", message)
 
-    def test_any_rule_at_level_12_or_higher_is_covered_without_rule_allowlisting(self) -> None:
+    def test_critical_range_covers_all_rules_without_rule_allowlisting(self) -> None:
         query = MODULE.build_notification_filter()
-        severity_clause = query["bool"]["should"][0]
-        self.assertEqual(severity_clause, {"range": {"rule.level": {"gte": 12}}})
-        # Built-in rule 40501 is intentionally not enumerated: severity covers it.
+        self.assertEqual(query, {"range": {"rule.level": {"gte": 12, "lte": 15}}})
+        # Built-in rules are covered by severity; rule IDs are not enumerated.
         self.assertNotIn('"40501"', json.dumps(query))
 
     def test_high_medium_and_low_alerts_are_excluded(self) -> None:
         query = MODULE.build_notification_filter()
-        self.assertEqual(query["range"]["rule.level"]["gte"], 12)
-        self.assertEqual(query["range"]["rule.level"]["lte"], 15)
+        minimum = query["range"]["rule.level"]["gte"]
+        maximum = query["range"]["rule.level"]["lte"]
         for level in (0, 3, 4, 7, 8, 11, 16):
-            self.assertFalse(12 <= level <= 15)
+            self.assertFalse(minimum <= level <= maximum)
 
     def test_monitor_uses_expected_notification_filter_for_idempotency(self) -> None:
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890")
