@@ -43,7 +43,7 @@ The installer downloads the package and configures the endpoint. Downloading and
 - YARA scanning using rules that you provide.
 - A daily malware scan (default: 02:15 local time).
 
-Supported Linux releases: Ubuntu 22.04/24.04/26.04 LTS, Debian 12/13, Rocky Linux 9, RHEL 9, and Fedora 44/45. Ubuntu 26.04.1 is included under 26.04 LTS. Rocky Linux and RHEL use EPEL 9 for ClamAV packages; RHEL also requires CodeReady Builder. The VM needs root/sudo access and HTTPS access to the operating-system, EPEL (where applicable), and Wazuh package repositories.
+Supported Linux releases: Ubuntu 22.04/24.04/26.04 LTS, Debian 12/13, Rocky Linux 9, RHEL 9, and Fedora 44/45. Ubuntu 26.04.1 is included under 26.04 LTS. Rocky Linux uses its CRB and EPEL 9 repositories; RHEL requires an entitled CodeReady Builder repository and the official EPEL 9 release package for ClamAV. YARA is installed from the distribution repositories. The VM needs root/sudo access and HTTPS access to the operating-system, EPEL (where applicable), and Wazuh package repositories.
 
 ## 3. Install on Windows VMs
 
