@@ -72,6 +72,10 @@ for object_id, (expected_type, query_fragment) in expected_viz.items():
     if object_id == "linux-vm-security-malware-sources":
         terms_agg = next(agg for agg in state["aggs"] if agg["type"] == "terms")
         assert terms_agg["params"]["field"] == "rule.id"
+        assert source["query"]["query"] == (
+            "rule.id: 100500 or rule.id: 100501 or rule.id: 110200 "
+            "or rule.id: 110201 or rule.id: 110202"
+        )
     if object_id == "linux-vm-security-audit-keys":
         terms_agg = next(agg for agg in state["aggs"] if agg["type"] == "terms")
         assert terms_agg["params"]["field"] == "data.audit.key"
