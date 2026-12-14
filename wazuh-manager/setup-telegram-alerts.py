@@ -17,24 +17,9 @@ from typing import Any
 CHANNEL_ID = "vm-security-telegram"
 CHANNEL_NAME = "VM Security Telegram"
 MONITOR_NAME = "VM Security Telegram Critical Alerts"
-# Telegram includes every level-12+ alert plus selected lower-level detections.
-# High-severity events are not restricted to a rule-ID allowlist.
-LINUX_MALWARE_RULE_IDS = ("100500", "110200", "110201")
-# 62124 is Defender Event ID 1117: remediation/action taken after detection.
-# Defender categoryName is a keyword field in the Wazuh Indexer, so filter it
-# with exact terms rather than matching phrases inside the raw event message.
-WINDOWS_DEFENDER_DETECTION_RULE_IDS = ("62113", "62123", "62124")
-WINDOWS_DEFENDER_MALWARE_CATEGORIES = (
-    "Virus",
-    "Trojan",
-    "Worm",
-    "Backdoor",
-    "Ransomware",
-    "Rootkit",
-    "Spyware",
-    "Exploit",
-    "Botnet",
-)
+# Only Critical alerts (Wazuh levels 12–15) are sent to Telegram.
+CRITICAL_ALERT_MIN_LEVEL = 12
+CRITICAL_ALERT_MAX_LEVEL = 15
 MONITOR_ENDPOINT = "/_plugins/_alerting/monitors"
 ALERTING_BOOTSTRAP_MONITOR_NAME = "vm-security-deployment Alerting Index Bootstrap (temporary)"
 NOTIFICATIONS_ENDPOINT = "/_plugins/_notifications"
@@ -88,53 +73,20 @@ def build_channel_config(bot_token: str) -> dict[str, Any]:
     }
 
 
-def build_detection_specific_filter() -> dict[str, Any]:
-    """Allow selected lower-severity detections alongside the severity threshold.
-
-    Linux: ClamAV and high/critical YARA findings. Windows: Defender detections
-    with an allowlisted structured categoryName; PUA-only categories are excluded.
-    """
-    windows_defender_filter = {
-        "bool": {
-            "filter": [
-                {"terms": {"rule.id": list(WINDOWS_DEFENDER_DETECTION_RULE_IDS)}},
-                {
-                    "terms": {
-                        "data.win.eventdata.categoryName": list(
-                            WINDOWS_DEFENDER_MALWARE_CATEGORIES
-                        )
-                    }
-                },
-            ]
-        }
-    }
-
-    return {
-        "bool": {
-            "should": [
-                {"terms": {"rule.id": list(LINUX_MALWARE_RULE_IDS)}},
-                windows_defender_filter,
-            ],
-            "minimum_should_match": 1,
-        }
-    }
-
-
 def build_notification_filter() -> dict[str, Any]:
-    """Notify on every level-12+ alert OR a selected detection below level 12."""
+    """Notify only on Critical Wazuh alerts (levels 12–15)."""
     return {
-        "bool": {
-            "should": [
-                {"range": {"rule.level": {"gte": 12}}},
-                build_detection_specific_filter(),
-            ],
-            "minimum_should_match": 1,
+        "range": {
+            "rule.level": {
+                "gte": 12,
+                "lte": 15,
+            }
         }
     }
 
 
 def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[str, Any]:
-    """Build a monitor for high-severity alerts and selected lower-level detections."""
+    """Build a monitor for Critical Wazuh alerts only (levels 12–15)."""
     message_text = (
         "🚨 WAZUH SECURITY ALERT(S)\n"
         "The following security alert(s) were recorded "
@@ -205,7 +157,7 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
         ],
         "triggers": [
             {
-                "name": "High-severity or selected security detection",
+                "name": "Critical Wazuh alert (level 12–15)",
                 "severity": "1",
                 "condition": {
                     "script": {

@@ -34,18 +34,10 @@ The script sends a test message before creating OpenSearch resources. Since mana
 
 - A Notifications custom webhook channel named VM Security Telegram.
 - An Alerting query-level monitor named VM Security Telegram Critical Alerts, scheduled once per minute against wazuh-alerts-*.
-- A severity-and-detection Alerting monitor that runs once per minute against `wazuh-alerts-*`.
+- A severity-based Alerting monitor that runs once per minute against `wazuh-alerts-*`.
 - Telegram messages containing up to 20 matching records, including agent name, IP address, rule ID, rule level, description and timestamp.
 
-The monitor uses two OR-combined inclusion paths: every alert with `rule.level >= 12`, regardless of rule ID, and selected detection-specific rules below level 12. This means high-severity built-in detections such as rule `40501` are included without maintaining an exhaustive rule-ID allowlist. The selected lower-level path retains these detection-specific filters:
-
-| Source | Included detections |
-|---|---|
-| Linux ClamAV | Rule `100500` — malware found. |
-| Linux YARA | Rules `110200` (critical) and `110201` (high). Medium/low rule `110202` is excluded. |
-| Windows Defender | Built-in rules `62113`, `62123` and `62124` (Defender Event IDs `1006`, `1116` and `1117`), only when the structured `data.win.eventdata.categoryName` field exactly matches an allowlisted malware category. |
-
-Alerts below level 12 do not trigger unless they match the detection-specific path. Successful logins such as rule `40101`, routine system events, scanner errors and Defender events whose structured category is not allowlisted are therefore excluded when below level 12. Any such event at level 12 or higher is included by the severity path. The filter uses exact values from `data.win.eventdata.categoryName`, rather than searching the raw `data.win.system.message`. Microsoft classifies potentially unwanted applications separately from malware. See [Microsoft's malware and PUA classification](https://learn.microsoft.com/en-us/defender-xdr/criteria).
+The monitor has one inclusion condition: `rule.level` must be in the Critical range (`12–15`). This applies to built-in and project-defined Wazuh rules without maintaining a rule-ID allowlist. High (`8–11`), Medium (`4–7`) and Low (`0–3`) alerts are not sent to Telegram; they remain available in Wazuh Dashboard/Indexer for investigation.
 
 The monitor's query is managed by the installer. Rerun the Manager installer with `--telegram` to update an existing monitor to the current filter; it is updated in place when the chat/topic still matches.
 
@@ -111,25 +103,13 @@ The message also omits the agent ID, manager name, event record ID, full raw Win
 - Results are sorted newest first and limited to 20 records. At most 20 matching alert records are included in one Telegram message per evaluation; this is a cap, not pagination, so excess matches in a single window are not included.
 - The trigger fires when the query returns at least one record.
 - The Telegram action has a one-minute throttle.
-- Wazuh rule level is both displayed and used as an inclusion condition: all level-12+ alerts qualify, while selected detections such as Defender rule `62124` can also qualify at level 3.
+- Wazuh rule level is both displayed and used as an inclusion condition: only levels `12–15` qualify. Lower-level detections, including Defender rule `62124` at level 3, are excluded.
 
 The schedule and query window are operational settings, not a guarantee of delivery at an exact second. Delivery also depends on the OpenSearch Alerting/Notifications plugins and Telegram API being available.
 
-### Windows Defender category filter
+### Windows Defender event handling
 
-A Windows event must pass both the Defender rule-ID allowlist and an exact category allowlist on the keyword field `data.win.eventdata.categoryName`. The permitted values are:
-
-- `Virus`
-- `Trojan`
-- `Worm`
-- `Backdoor`
-- `Ransomware`
-- `Rootkit`
-- `Spyware`
-- `Exploit`
-- `Botnet`
-
-The query uses an OpenSearch `terms` condition, so the category must exactly equal one of these values. A PUA event with a category such as `Potentially unwanted software` is excluded because that value is not in the allowlist. The filter no longer uses `match_phrase` against `data.win.system.message`: that field is mapped as `keyword` in the tested Wazuh Indexer and does not support phrase matching within the full message value. The structured `categoryName` field is also mapped as `keyword`, making exact `terms` matching appropriate.
+Windows Defender events use the same Critical-only policy as all other sources. Event IDs `1006`, `1116` and `1117` (built-in rules `62113`, `62123` and `62124`) are sent only when Wazuh assigns a level from `12` through `15`. Category-based exceptions are not applied.
 
 ### Windows Defender enrichment fields
 
