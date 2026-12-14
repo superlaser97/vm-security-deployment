@@ -17,12 +17,12 @@ check_supported() {
   case "$distro" in
     ubuntu|debian) expected_family=debian; expected_manager=apt ;;
     rocky|almalinux|rhel|ol|fedora|amzn) expected_family=rhel; expected_manager=dnf ;;
-    opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles) expected_family=suse; expected_manager=zypper ;;
+    opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles|opensuse) expected_family=suse; expected_manager=zypper ;;
     arch|manjaro|endeavouros) expected_family=arch; expected_manager=pacman ;;
   esac
   [[ "$expected_family" == "$family" && "$expected_manager" == "$manager" ]] ||
     die "$distro $version maps to $expected_family/$expected_manager, expected $family/$manager"
-  printf 'PASS: %s %s (%s/%s)\\n' "$distro" "$version" "$family" "$manager"
+  printf 'PASS: %s %s (%s/%s)\n' "$distro" "$version" "$family" "$manager"
 }
 
 check_supported ubuntu 22.04 debian apt
@@ -39,6 +39,7 @@ check_supported fedora 44 rhel dnf
 check_supported fedora 45 rhel dnf
 check_supported amzn 2023 rhel dnf
 check_supported opensuse-leap 16.0 suse zypper
+check_supported opensuse 16.0 suse zypper
 check_supported arch rolling arch pacman
 check_supported manjaro rolling arch pacman
 check_supported endeavouros rolling arch pacman
