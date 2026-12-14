@@ -88,12 +88,11 @@ def build_channel_config(bot_token: str) -> dict[str, Any]:
     }
 
 
-def build_malware_detection_filter() -> dict[str, Any]:
-    """Allow actual malware detections, not every high-severity Wazuh event.
+def build_detection_specific_filter() -> dict[str, Any]:
+    """Allow selected lower-severity detections alongside the severity threshold.
 
-    Linux: ClamAV malware findings and high/critical YARA metadata findings.
-    Windows: Defender detection/action rules with an allowlisted structured
-    categoryName. This exact keyword filter excludes PUA-only categories.
+    Linux: ClamAV and high/critical YARA findings. Windows: Defender detections
+    with an allowlisted structured categoryName; PUA-only categories are excluded.
     """
     windows_defender_filter = {
         "bool": {
@@ -121,11 +120,24 @@ def build_malware_detection_filter() -> dict[str, Any]:
     }
 
 
+def build_notification_filter() -> dict[str, Any]:
+    """Notify on every level-12+ alert OR a selected detection below level 12."""
+    return {
+        "bool": {
+            "should": [
+                {"range": {"rule.level": {"gte": 12}}},
+                build_detection_specific_filter(),
+            ],
+            "minimum_should_match": 1,
+        }
+    }
+
+
 def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[str, Any]:
-    """Build a monitor that notifies only for allowlisted malware detections."""
+    """Build a monitor for high-severity alerts and selected lower-level detections."""
     message_text = (
-        "🚨 WAZUH MALWARE DETECTION(S)\n"
-        "The following malware detection(s) were recorded "
+        "🚨 WAZUH SECURITY ALERT(S)\n"
+        "The following security alert(s) were recorded "
         "in the last minute:\n\n"
         "{{#ctx.results.0.hits.hits}}"
         "Agent: {{_source.agent.name}}\n"
@@ -169,7 +181,7 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
                 "search": {
                     "indices": ["wazuh-alerts-*"],
                     "query": {
-                        "size": 5,
+                        "size": 20,
                         "sort": [{"timestamp": {"order": "desc"}}],
                         "query": {
                             "bool": {
@@ -183,7 +195,7 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
                                             }
                                         }
                                     },
-                                    build_malware_detection_filter(),
+                                    build_notification_filter(),
                                 ]
                             }
                         },
@@ -433,8 +445,8 @@ def _normalise_query_defaults(value: Any) -> Any:
     return value
 
 
-def monitor_has_current_malware_filter(monitor_source: dict[str, Any]) -> bool:
-    """Return whether an existing monitor contains the current malware filter."""
+def monitor_has_current_notification_filter(monitor_source: dict[str, Any]) -> bool:
+    """Return whether an existing monitor contains the current notification filter."""
     try:
         filters = (
             monitor_source["inputs"][0]["search"]["query"]["query"]["bool"]["filter"]
@@ -444,7 +456,7 @@ def monitor_has_current_malware_filter(monitor_source: dict[str, Any]) -> bool:
     if isinstance(filters, dict):
         filters = [filters]
 
-    expected = _normalise_query_defaults(build_malware_detection_filter())
+    expected = _normalise_query_defaults(build_notification_filter())
     return any(
         isinstance(item, dict) and _normalise_query_defaults(item) == expected
         for item in filters
@@ -644,10 +656,10 @@ def configure_monitor(
     if existing_monitor:
         monitor_id = str(existing_monitor["id"])
         current_source = existing_monitor["source"]
-        if monitor_has_current_malware_filter(current_source):
+        if monitor_has_current_notification_filter(current_source):
             print(
-                "The managed critical-alert monitor already uses the malware-only "
-                "rule filter and these Telegram settings; leaving it unchanged."
+                "The managed Telegram monitor already uses the current notification filter "
+                "and these Telegram settings; leaving it unchanged."
             )
             return monitor_id
 
@@ -677,8 +689,8 @@ def configure_monitor(
             update_path += f"?if_seq_no={seq_no}&if_primary_term={primary_term}"
         api.request(update_path, method="PUT", payload=update_payload)
         print(
-            "Updated the existing Telegram monitor to send only malware and "
-            "threat detections."
+            "Updated the existing Telegram monitor with severity-based and "
+            "detection-specific notification coverage."
         )
         return monitor_id
 
@@ -698,8 +710,8 @@ def configure_monitor(
 def main() -> int:
     try:
         print("\nTelegram notification setup")
-        print("This creates an OpenSearch webhook channel and a 1-minute malware-detection monitor.")
-        print("The monitor filters for the project's ClamAV/YARA and Windows Defender detection rules.\n")
+        print("This creates an OpenSearch webhook channel and a 1-minute security-alert monitor.")
+        print("The monitor notifies on all Wazuh level-12+ alerts and selected lower-level detections.\n")
 
         # All ordinary inputs are collected by Bash from /dev/tty before
         # Python starts. This avoids Python stdin/getpass differences between
@@ -779,7 +791,7 @@ def main() -> int:
 
         print("\nTelegram alerting setup completed.")
         print("OpenSearch Dashboard: Alerting > Monitors > VM Security Telegram Critical Alerts")
-        print("Filter: ClamAV and high/critical YARA detections, plus Windows Defender malware-family detections; PUA and medium/low YARA events are excluded.")
+        print("Filter: all Wazuh rule levels 12+ plus selected lower-level ClamAV/YARA and Windows Defender detections. Defender categories remain allowlisted; PUA and medium/low YARA events are excluded unless their Wazuh rule level is 12+.")
         print("The bot token is stored in the OpenSearch Notifications webhook URL.")
         print("Restrict Indexer/Dashboard access to trusted administrators.")
         return 0
