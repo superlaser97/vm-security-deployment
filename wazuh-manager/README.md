@@ -35,7 +35,7 @@ Use --skip-linux to configure the Windows group only. Use --ref to select a revi
 
 ## Optional Telegram notifications
 
-Add --telegram to configure Telegram delivery for critical Wazuh alerts:
+Add --telegram to configure Telegram delivery for high-severity and selected security alerts:
 
     sudo bash manager-install.sh --telegram
 
