@@ -164,7 +164,8 @@ REPO
           log "WARNING: latest available Wazuh 4.x Agent selected; confirm compatibility with Manager."
           dnf install -y --enablerepo=wazuh wazuh-agent
         fi
-      fi      package_changed=true
+      fi
+      package_changed=true
     else
       log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
     fi
