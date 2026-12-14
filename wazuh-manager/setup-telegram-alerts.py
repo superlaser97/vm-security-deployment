@@ -17,8 +17,8 @@ from typing import Any
 CHANNEL_ID = "vm-security-telegram"
 CHANNEL_NAME = "VM Security Telegram"
 MONITOR_NAME = "VM Security Telegram Critical Alerts"
-# Telegram notifications are deliberately allowlisted by detection type, not
-# by Wazuh severity alone. A high rule level can also describe routine events.
+# Telegram includes every level-12+ alert plus selected lower-level detections.
+# High-severity events are not restricted to a rule-ID allowlist.
 LINUX_MALWARE_RULE_IDS = ("100500", "110200", "110201")
 # 62124 is Defender Event ID 1117: remediation/action taken after detection.
 # Defender categoryName is a keyword field in the Wazuh Indexer, so filter it
