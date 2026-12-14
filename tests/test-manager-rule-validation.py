@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory(prefix="wazuh-rule-validation-") as temporary:
     (bundled / "wazuh-parents.xml").write_text(
         '<group name="test,">'
         '<rule id="80700" level="3"><description>Auditd parent</description></rule>'
-        '<rule id="86600" level="0"><description>JSON parent</description></rule>'
+        '<rule id="86600" level="0"><description>JSON parent</description></rule><rule id="40101" level="12"><description>Built-in system user login</description></rule>'
         '</group>\n',
         encoding="utf-8",
     )
@@ -49,6 +49,30 @@ with tempfile.TemporaryDirectory(prefix="wazuh-rule-validation-") as temporary:
         check=False,
     )
     assert passed.returncode == 0, passed.stdout + passed.stderr
+    # Only the repository's explicit overwrite of the shipped 40101 rule is allowed.
+    login_override = ROOT / "wazuh-manager" / "linux_security_authentication_overrides.xml"
+    passed_override = subprocess.run(
+        [sys.executable, str(VALIDATOR), str(manager), str(valid), str(login_override)],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert passed_override.returncode == 0, passed_override.stdout + passed_override.stderr
+
+    invalid_override = base / "invalid-override.xml"
+    invalid_override.write_text(
+        '<group name="test,"><rule id="40101" level="3">'
+        '<description>Missing overwrite flag</description></rule></group>\\n',
+        encoding="utf-8",
+    )
+    rejected_override = subprocess.run(
+        [sys.executable, str(VALIDATOR), str(manager), str(invalid_override)],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert rejected_override.returncode != 0
+    assert "Rule ID collision 40101" in rejected_override.stderr
     assert "PASS:" in passed.stdout
 
     missing_parent = base / "missing-parent.xml"
@@ -83,4 +107,4 @@ with tempfile.TemporaryDirectory(prefix="wazuh-rule-validation-") as temporary:
     assert failed_collision.returncode != 0
     assert "Rule ID collision 123456" in failed_collision.stderr
 
-print("PASS: Manager validator accepts available parents, rejects missing parents, and detects ID collisions.")
+print("PASS: Manager validator checks parents/collisions and permits only the explicit rule 40101 overwrite.")
