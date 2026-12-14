@@ -10,6 +10,7 @@ GROUP_NAME="${1:-linux-servers}"
 AGENT_ID="${2:-}"
 RULE_DIR="${MANAGER_HOME}/etc/rules"
 RULE_SOURCE="${BASE_DIR}/linux_security_rules.xml"
+AUTH_OVERRIDE_SOURCE="${BASE_DIR}/linux_security_authentication_overrides.xml"
 AUDIT_PROFILE_SOURCE="${BASE_DIR}/profiles/auditd-enhanced.xml"
 YARA_PROFILE_SOURCE="${BASE_DIR}/profiles/yara-enhanced.xml"
 PROFILE_CONFIG="${BASE_DIR}/profiles.conf"
@@ -30,7 +31,7 @@ trap cleanup EXIT
 [[ -x "${MANAGER_HOME}/bin/wazuh-analysisd" ]] || fail "wazuh-analysisd not found."
 [[ -x "${MANAGER_HOME}/bin/agent_groups" ]] || fail "Wazuh agent_groups utility not found."
 [[ -x "$BASE_DIR/test-rules.sh" ]] || fail "Manager rule test script is missing or not executable."
-[[ -r "$RULE_SOURCE" && -r "$AGENT_SOURCE" && -r "$PROFILE_CONFIG" ]] || fail "Required Manager configuration files are missing."
+[[ -r "$RULE_SOURCE" && -r "$AUTH_OVERRIDE_SOURCE" && -r "$AGENT_SOURCE" && -r "$PROFILE_CONFIG" ]] || fail "Required Manager configuration files are missing."
 [[ -r "$BASE_DIR/validate-rule-ids.py" ]] || fail "Rule ID validator is missing."
 [[ -r "$BASE_DIR/group-utils.sh" ]] || fail "Wazuh agent-group helper is missing."
 [[ "$GROUP_NAME" =~ ^[A-Za-z0-9_.-]{1,128}$ && "$GROUP_NAME" != "." && "$GROUP_NAME" != ".." ]] ||
@@ -53,10 +54,11 @@ case "${ENABLE_YARA_METADATA_PROFILE,,}" in true|false) ;; *) fail "ENABLE_YARA_
 
 MANAGED_RULES=(
   "linux_security_rules.xml"
+  "linux_security_authentication_overrides.xml"
   "linux_security_auditd_enhanced.xml"
   "linux_security_yara_enhanced.xml"
 )
-RULE_SOURCES=("$RULE_SOURCE")
+RULE_SOURCES=("$RULE_SOURCE" "$AUTH_OVERRIDE_SOURCE")
 [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" != "true" ]] || RULE_SOURCES+=("$AUDIT_PROFILE_SOURCE")
 [[ "${ENABLE_YARA_METADATA_PROFILE,,}" != "true" ]] || RULE_SOURCES+=("$YARA_PROFILE_SOURCE")
 for source_file in "${RULE_SOURCES[@]}"; do
@@ -76,6 +78,7 @@ file_matches() {
 
 declare -A DESIRED_RULE_FILES=()
 DESIRED_RULE_FILES["$RULE_DIR/linux_security_rules.xml"]="$RULE_SOURCE"
+DESIRED_RULE_FILES["$RULE_DIR/linux_security_authentication_overrides.xml"]="$AUTH_OVERRIDE_SOURCE"
 if [[ "${ENABLE_AUDITD_ENHANCED_PROFILE,,}" == "true" ]]; then
   DESIRED_RULE_FILES["$RULE_DIR/linux_security_auditd_enhanced.xml"]="$AUDIT_PROFILE_SOURCE"
 fi
