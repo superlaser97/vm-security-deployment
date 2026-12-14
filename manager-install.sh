@@ -10,7 +10,8 @@ fail() { log "ERROR: $*" >&2; exit 1; }
 usage() {
   cat <<'USAGE'
 Usage:
-  curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s --
+  curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh -o manager-install.sh
+  sudo bash manager-install.sh [OPTIONS]
 
 Options:
   --ref REF             Git branch, tag or commit to download (default: main).
