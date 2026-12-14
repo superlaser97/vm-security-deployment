@@ -13,7 +13,7 @@ check_unsupported() {
   local distro="$1" version="$2" output
   if output="$(bash -c '
     source "$1"
-    die() { printf "%s\\n" "$*" >&2; exit 1; }
+    die() { printf "%s\n" "$*" >&2; exit 1; }
     OS_ID="$2"
     OS_VERSION_ID="$3"
     validate_os
@@ -22,7 +22,7 @@ check_unsupported() {
   fi
   grep -q "Unsupported release: $distro $version" <<< "$output" ||
     die "$distro $version was rejected for an unexpected reason: $output"
-  printf 'PASS: %s %s remains outside the supported matrix.\\n' "$distro" "$version"
+  printf 'PASS: %s %s remains outside the supported matrix.\n' "$distro" "$version"
 }
 
 check_supported() {
@@ -37,7 +37,7 @@ check_supported() {
   esac
   [[ "$expected_family" == "$family" && "$expected_manager" == "$manager" ]] ||
     die "$distro $version maps to $expected_family/$expected_manager, expected $family/$manager"
-  printf 'PASS: %s %s (%s/%s)\\n' "$distro" "$version" "$family" "$manager"
+  printf 'PASS: %s %s (%s/%s)\n' "$distro" "$version" "$family" "$manager"
 }
 
 check_supported ubuntu 22.04 debian apt
