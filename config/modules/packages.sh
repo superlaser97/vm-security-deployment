@@ -13,28 +13,54 @@ install_missing_packages() {
   fi
 
   log "Installing missing OS packages: ${missing[*]}"
-  if [[ "$OS_FAMILY" == debian ]]; then
-    apt-get update
-  fi
+  case "$OS_PKG_MANAGER" in
+    apt) apt-get update ;;
+  esac
   pkg_install "${missing[@]}"
 }
 
 install_base_packages() {
   log "Checking prerequisite and security packages"
-  if [[ "$OS_FAMILY" == debian ]]; then
-    install_missing_packages ca-certificates curl gnupg cron auditd audispd-plugins clamav clamav-freshclam yara python3 util-linux logrotate
-  else
-    install_missing_packages ca-certificates curl gnupg2 audit policycoreutils-python-utils cronie python3 dnf-plugins-core util-linux logrotate
-
-    if [[ "$OS_ID" == rocky || "$OS_ID" == almalinux ]]; then
-      if ! dnf repolist --enabled 2>/dev/null | grep -Eiq '^[[:space:]]*crb([[:space:]]|$)'; then
-        dnf config-manager --set-enabled crb || log "WARNING: CRB could not be enabled automatically; confirm repository configuration"
+  case "$OS_ID" in
+    ubuntu|debian)
+      install_missing_packages ca-certificates curl gnupg cron auditd audispd-plugins clamav clamav-freshclam yara python3 util-linux logrotate
+      ;;
+    rocky|rhel|fedora)
+      install_missing_packages ca-certificates curl gnupg2 audit cronie python3 util-linux logrotate
+      if [[ "$OS_ID" == rocky || "$OS_ID" == rhel ]]; then
+        install_missing_packages dnf-plugins-core
       fi
-    fi
+      case "$OS_ID" in
+        rocky)
+          if ! dnf repolist --enabled 2>/dev/null | grep -Eiq '^[[:space:]]*crb([[:space:]]|$)'; then
+            dnf config-manager --set-enabled crb || log "WARNING: CRB could not be enabled automatically; verify repository configuration."
+          fi
+          install_missing_packages epel-release
+          ;;
+        rhel)
+          if command -v subscription-manager >/dev/null 2>&1; then
+            local rhel_arch
+            rhel_arch="$(uname -m)"
+            subscription-manager repos --enable "codeready-builder-for-rhel-9-${rhel_arch}-rpms" ||
+              log "WARNING: Could not enable CodeReady Builder; verify subscription and repository entitlement."
+          else
+            log "WARNING: subscription-manager is unavailable; enable CodeReady Builder before installing EPEL packages."
+          fi
+          if ! package_is_installed epel-release; then
+            dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
+          fi
+          ;;
+      esac
+      if [[ "$OS_ID" == fedora || ( "$OS_ID" == rocky && "$OS_VERSION_ID" == 10* ) ]]; then
+        # Fedora and EPEL 10 publish the updater as clamav-freshclam.
+        install_missing_packages clamav clamav-freshclam clamd yara
+      else
+        # EPEL 9 uses the clamav-update package name.
+        install_missing_packages clamav clamd clamav-update yara
+      fi
+      ;;
 
-    install_missing_packages epel-release
-    install_missing_packages clamav clamav-update yara
-  fi
+  esac
 
   command -v auditctl >/dev/null 2>&1 || die "auditctl not found"
   command -v clamscan >/dev/null 2>&1 || die "clamscan not found"

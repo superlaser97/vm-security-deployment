@@ -5,34 +5,34 @@ detect_os() {
   OS_VERSION_ID="${VERSION_ID:-unknown}"
   PRETTY_NAME="${PRETTY_NAME:-$OS_ID}"
   case "$OS_ID" in
-    ubuntu|debian) OS_FAMILY=debian ;;
-    rocky|almalinux|rhel) OS_FAMILY=rhel ;;
+    ubuntu|debian) OS_FAMILY=debian; OS_PKG_MANAGER=apt ;;
+    rocky|rhel|fedora) OS_FAMILY=rhel; OS_PKG_MANAGER=dnf ;;
     *) die "Unsupported distribution: $OS_ID" ;;
   esac
 }
 
 validate_os() {
   case "$OS_ID:$OS_VERSION_ID" in
-    ubuntu:22.04*|ubuntu:24.04*|ubuntu:26.04*|debian:12*|debian:13*|rocky:9*|almalinux:9*|rhel:9*) ;;
-    *) die "Unsupported release: $OS_ID $OS_VERSION_ID. Supported Ubuntu releases: 22.04, 24.04 and 26.04 LTS." ;;
+    ubuntu:22.04*|ubuntu:24.04*|ubuntu:26.04*|debian:12*|debian:13*|rocky:9*|rocky:10*|rhel:9*|fedora:44*|fedora:45*) ;;
+    *) die "Unsupported release: $OS_ID $OS_VERSION_ID." ;;
   esac
 }
 
 pkg_install() {
-  if [[ "$OS_FAMILY" == debian ]]; then
-    DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
-  else
-    dnf install -y "$@"
-  fi
+  case "$OS_PKG_MANAGER" in
+    apt) DEBIAN_FRONTEND=noninteractive apt-get install -y "$@" ;;
+    dnf) dnf install -y "$@" ;;
+    *) die "Unsupported package manager: $OS_PKG_MANAGER" ;;
+  esac
 }
 
 package_is_installed() {
   local package="$1"
-  if [[ "$OS_FAMILY" == debian ]]; then
-    [[ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)" == "installed" ]]
-  else
-    rpm -q "$package" >/dev/null 2>&1
-  fi
+  case "$OS_PKG_MANAGER" in
+    apt) [[ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)" == "installed" ]] ;;
+    dnf) rpm -q "$package" >/dev/null 2>&1 ;;
+    *) return 1 ;;
+  esac
 }
 
 # Sets WRITE_CHANGED=true only when content or mode differs. Writes through a

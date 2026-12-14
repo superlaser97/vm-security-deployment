@@ -83,7 +83,7 @@ install_wazuh_agent() {
   local package_present=false package_changed=false repo_changed=false current_version=""
   log "Checking official Wazuh package repository and Agent installation"
 
-  if [[ "$OS_FAMILY" == debian ]]; then
+  if [[ "$OS_PKG_MANAGER" == apt ]]; then
     local key_file="/usr/share/keyrings/wazuh.gpg"
     if [[ ! -s "$key_file" ]]; then
       local key_tmp ascii_tmp
@@ -130,7 +130,7 @@ REPO
       log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
       if ! apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark hold wazuh-agent >/dev/null; fi
     fi
-  else
+  elif [[ "$OS_PKG_MANAGER" == dnf ]]; then
     local rpm_key="/etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH"
     install -d -m 0755 /etc/pki/rpm-gpg
     if [[ ! -s "$rpm_key" ]]; then
@@ -139,9 +139,8 @@ REPO
       curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH -o "$key_tmp"
       chmod 0644 "$key_tmp"
       mv -f "$key_tmp" "$rpm_key"
-      rpm --import "$rpm_key"
     fi
-
+    rpm --import "$rpm_key"
     write_file_if_changed /etc/yum.repos.d/wazuh.repo 0644 <<'REPO'
 [wazuh]
 gpgcheck=1
@@ -155,20 +154,23 @@ REPO
       package_present=true
       current_version="$(rpm -q --qf '%{VERSION}-%{RELEASE}' wazuh-agent)"
     fi
-
     if [[ "$package_present" == false || ( -n "$WAZUH_AGENT_VERSION" && "$current_version" != "$WAZUH_AGENT_VERSION" ) ]]; then
       export WAZUH_MANAGER WAZUH_AGENT_NAME WAZUH_AGENT_GROUP
       [[ -z "${WAZUH_REGISTRATION_PASSWORD:-}" ]] || export WAZUH_REGISTRATION_PASSWORD
-      if [[ -n "$WAZUH_AGENT_VERSION" ]]; then
-        dnf install -y --enablerepo=wazuh "wazuh-agent-$WAZUH_AGENT_VERSION"
-      else
-        log "WARNING: latest available Wazuh 4.x Agent selected; confirm compatibility with Manager."
-        dnf install -y --enablerepo=wazuh wazuh-agent
+      if [[ "$OS_PKG_MANAGER" == dnf ]]; then
+        if [[ -n "$WAZUH_AGENT_VERSION" ]]; then
+          dnf install -y --enablerepo=wazuh "wazuh-agent-$WAZUH_AGENT_VERSION"
+        else
+          log "WARNING: latest available Wazuh 4.x Agent selected; confirm compatibility with Manager."
+          dnf install -y --enablerepo=wazuh wazuh-agent
+        fi
       fi
       package_changed=true
     else
       log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
     fi
+  else
+    die "Wazuh Agent installation is not implemented for package manager: $OS_PKG_MANAGER."
   fi
 
   if [[ "$package_present" == true && -s /var/ossec/etc/client.keys ]]; then
