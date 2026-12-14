@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Bootstrap installer for the Linux VM Security Deployment package.
-# Usage: curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh | sudo bash -s -- --manager ADDRESS
+# Usage:
+#   curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh -o install.sh
+#   sudo bash install.sh --manager ADDRESS
 set -Eeuo pipefail
 umask 027
 
@@ -14,7 +16,8 @@ fail() { log "ERROR: $*" >&2; exit 1; }
 usage() {
   cat <<'USAGE'
 Usage:
-  curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh | sudo bash -s -- [OPTIONS]
+  curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/install.sh -o install.sh
+  sudo bash install.sh [OPTIONS]
 
 Options:
   -m, --manager ADDRESS       Wazuh Manager/load-balancer DNS name or IP address.
