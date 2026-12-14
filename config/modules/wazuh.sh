@@ -169,14 +169,70 @@ REPO
     else
       log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
     fi
-  else
-    local downloaded_rpm="$WORK_TMP_DIR/wazuh-agent.rpm"
-    local rpm_arch="$(uname -m)"
-    local rpm_file="wazuh-agent"
-    curl -fsSL "https://packages.wazuh.com/4.x/yum/wazuh-agent-4.14.11-1.$rpm_arch.rpm" -o "$downloaded_rpm" || die "Could not download the Wazuh Agent RPM for architecture $rpm_arch."
-    rpm --import https://packages.wazuh.com/key/GPG-KEY-WAZUH
-    rpm -Uvh "$downloaded_rpm"
-    package_changed=true
+  elif [[ "$OS_PKG_MANAGER" == dnf ]]; then
+    local rpm_key="/etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH"
+    install -d -m 0755 /etc/pki/rpm-gpg
+    if [[ ! -s "$rpm_key" ]]; then
+      local key_tmp
+      key_tmp="$(mktemp /etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH.tmp.XXXXXX)"
+      curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH -o "$key_tmp"
+      chmod 0644 "$key_tmp"
+      mv -f "$key_tmp" "$rpm_key"
+      rpm --import "$rpm_key"
+    fi
+    write_file_if_changed /etc/yum.repos.d/wazuh.repo 0644 <<'REPO'
+[wazuh]
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH
+enabled=0
+name=Wazuh repository
+baseurl=https://packages.wazuh.com/4.x/yum/
+REPO
+    if package_is_installed wazuh-agent; then
+      package_present=true
+      current_version="$(rpm -q --qf '%{VERSION}-%{RELEASE}' wazuh-agent)"
+    fi
+    if [[ "$package_present" == false || ( -n "$WAZUH_AGENT_VERSION" && "$current_version" != "$WAZUH_AGENT_VERSION" ) ]]; then
+      export WAZUH_MANAGER WAZUH_AGENT_NAME WAZUH_AGENT_GROUP
+      [[ -z "${WAZUH_REGISTRATION_PASSWORD:-}" ]] || export WAZUH_REGISTRATION_PASSWORD
+      if [[ -n "$WAZUH_AGENT_VERSION" ]]; then
+        dnf install -y --enablerepo=wazuh "wazuh-agent-$WAZUH_AGENT_VERSION"
+      else
+        log "WARNING: latest available Wazuh 4.x Agent selected; confirm compatibility with Manager."
+        dnf install -y --enablerepo=wazuh wazuh-agent
+      fi
+      package_changed=true
+    else
+      log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
+    fi
+  elif [[ "$OS_PKG_MANAGER" == zypper ]]; then
+    local rpm_key="/etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH"
+    install -d -m 0755 /etc/pki/rpm-gpg
+    if [[ ! -s "$rpm_key" ]]; then
+      curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH -o "$rpm_key"
+      chmod 0644 "$rpm_key"
+      rpm --import "$rpm_key"
+    fi
+    if ! zypper repos --uri | grep -Fq 'https://packages.wazuh.com/4.x/yum/'; then
+      zypper --non-interactive addrepo --refresh https://packages.wazuh.com/4.x/yum/ wazuh
+    fi
+    if package_is_installed wazuh-agent; then
+      package_present=true
+      current_version="$(rpm -q --qf '%{VERSION}-%{RELEASE}' wazuh-agent)"
+    fi
+    if [[ "$package_present" == false || ( -n "$WAZUH_AGENT_VERSION" && "$current_version" != "$WAZUH_AGENT_VERSION" ) ]]; then
+      if [[ -n "$WAZUH_AGENT_VERSION" ]]; then
+        zypper --non-interactive install "wazuh-agent=$WAZUH_AGENT_VERSION"
+      else
+        zypper --non-interactive install wazuh-agent
+      fi
+      package_changed=true
+    else
+      log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
+    fi
+  elif [[ "$OS_PKG_MANAGER" == pacman ]]; then
+    log "Wazuh does not publish a native pacman repository; install the official RPM is not supported on Arch-family systems."
+    die "Wazuh Agent installation on Arch-family distributions is not yet implemented."
   fi
 
   if [[ "$package_present" == true && -s /var/ossec/etc/client.keys ]]; then
