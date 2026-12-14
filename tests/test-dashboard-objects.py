@@ -69,6 +69,9 @@ for object_id, (expected_type, query_fragment) in expected_viz.items():
     assert state["type"] == expected_type
     source = json.loads(viz["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"])
     assert query_fragment in source["query"]["query"]
+    if object_id == "linux-vm-security-malware-sources":
+        terms_agg = next(agg for agg in state["aggs"] if agg["type"] == "terms")
+        assert terms_agg["params"]["field"] == "rule.id"
     if object_id == "linux-vm-security-audit-keys":
         terms_agg = next(agg for agg in state["aggs"] if agg["type"] == "terms")
         assert terms_agg["params"]["field"] == "data.audit.key"
@@ -172,6 +175,87 @@ assert any(
     for ref in overview_dashboard["references"]
 )
 assert all(panel["version"] == "7.9.3" for panel in overview_panels)
+# Validate the dedicated Windows dashboard as a separate importable package.
+WINDOWS_PACKAGE = ROOT / "wazuh-dashboard" / "windows-vm-security-dashboard.ndjson"
+windows_objects = read_ndjson(WINDOWS_PACKAGE)
+windows_by_id = {obj["id"]: obj for obj in windows_objects}
+assert len(windows_objects) == 8
+assert set(windows_by_id) == {
+    "windows-vm-security-total-alerts",
+    "windows-vm-security-severity-chart",
+    "windows-vm-security-top-agents",
+    "windows-vm-security-alert-trend",
+    "windows-vm-security-defender-event-ids",
+    "windows-vm-security-recent-search",
+    "windows-vm-security-defender-search",
+    "windows-vm-security-dashboard",
+}
+
+windows_dashboard = windows_by_id["windows-vm-security-dashboard"]
+assert windows_dashboard["type"] == "dashboard"
+assert windows_dashboard["attributes"]["title"] == "Windows VM Security"
+assert windows_dashboard["attributes"]["timeFrom"] == "now-24h"
+assert windows_dashboard["attributes"]["timeTo"] == "now"
+windows_dashboard_source = json.loads(
+    windows_dashboard["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"]
+)
+assert windows_dashboard_source["query"]["query"] == "rule.groups: windows"
+assert "linux_security" not in json.dumps(windows_dashboard_source)
+
+windows_panels = json.loads(windows_dashboard["attributes"]["panelsJSON"])
+assert len(windows_panels) == 7
+windows_refs = {ref["name"]: ref for ref in windows_dashboard["references"]}
+assert windows_refs["panel_0"]["id"] == "windows-vm-security-total-alerts"
+assert windows_refs["panel_1"]["id"] == "windows-vm-security-severity-chart"
+assert windows_refs["panel_2"]["id"] == "windows-vm-security-top-agents"
+assert windows_refs["panel_3"]["id"] == "windows-vm-security-alert-trend"
+assert windows_refs["panel_4"]["id"] == "windows-vm-security-defender-event-ids"
+assert windows_refs["panel_5"]["id"] == "windows-vm-security-recent-search"
+assert windows_refs["panel_6"]["id"] == "windows-vm-security-defender-search"
+assert any(
+    ref["type"] == "index-pattern" and ref["id"] == INDEX_ID
+    for ref in windows_dashboard["references"]
+)
+assert all(panel["version"] == "7.9.3" for panel in windows_panels)
+
+windows_chart_fields = {
+    "windows-vm-security-severity-chart": ("rule.level", "rule.groups: windows"),
+    "windows-vm-security-top-agents": ("agent.name", "rule.groups: windows"),
+    "windows-vm-security-defender-event-ids": (
+        "data.win.system.eventID", "rule.groups: windows_defender"
+    ),
+}
+for object_id, (field_name, expected_query) in windows_chart_fields.items():
+    saved = windows_by_id[object_id]
+    assert saved["type"] == "visualization"
+    state = json.loads(saved["attributes"]["visState"])
+    terms_agg = next(agg for agg in state["aggs"] if agg["type"] == "terms")
+    assert terms_agg["params"]["field"] == field_name
+    source = json.loads(saved["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"])
+    assert source["query"]["query"] == expected_query
+    assert any(
+        ref["type"] == "index-pattern" and ref["id"] == INDEX_ID
+        for ref in saved["references"]
+    )
+
+windows_recent = windows_by_id["windows-vm-security-recent-search"]
+assert windows_recent["type"] == "search"
+assert windows_recent["attributes"]["columns"] == [
+    "timestamp", "rule.level", "agent.ip", "agent.name", "rule.id",
+    "rule.description", "data.win.system.eventID"
+]
+assert json.loads(
+    windows_recent["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"]
+)["query"]["query"] == "rule.groups: windows"
+
+windows_defender = windows_by_id["windows-vm-security-defender-search"]
+assert windows_defender["type"] == "search"
+assert "data.win.system.eventID" in windows_defender["attributes"]["columns"]
+assert "data.win.system.message" in windows_defender["attributes"]["columns"]
+assert json.loads(
+    windows_defender["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"]
+)["query"]["query"] == "rule.groups: windows_defender"
+
 print(
     "PASS: Linux VM Security objects remain valid; Wazuh Alert Overview has "
     "a platform-wide level chart and alert-details table."
