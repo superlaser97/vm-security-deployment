@@ -9,6 +9,22 @@ die() {
   exit 1
 }
 
+check_unsupported() {
+  local distro="$1" version="$2" output
+  if output="$(bash -c '
+    source "$1"
+    die() { printf "%s\\n" "$*" >&2; exit 1; }
+    OS_ID="$2"
+    OS_VERSION_ID="$3"
+    validate_os
+  ' _ "$ROOT/config/modules/common.sh" "$distro" "$version" 2>&1)"; then
+    die "$distro $version should not be listed as supported."
+  fi
+  grep -q "Unsupported release: $distro $version" <<< "$output" ||
+    die "$distro $version was rejected for an unexpected reason: $output"
+  printf 'PASS: %s %s remains outside the supported matrix.\\n' "$distro" "$version"
+}
+
 check_supported() {
   local distro="$1" version="$2" family="$3" manager="$4" expected_family expected_manager
   OS_ID="$distro"
@@ -37,7 +53,7 @@ check_supported rhel 9 rhel dnf
 check_supported ol 9 rhel dnf
 check_supported fedora 44 rhel dnf
 check_supported fedora 45 rhel dnf
-check_supported amzn 2023 rhel dnf
+check_unsupported amzn 2023
 check_supported opensuse-leap 16.0 suse zypper
 check_supported opensuse 16.0 suse zypper
 check_supported arch rolling arch pacman
