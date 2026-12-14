@@ -6,6 +6,15 @@ Rule IDs are project-local identifiers. Check for conflicts with rules already i
 
 JSON detections (ClamAV, YARA, scanner errors and integration tests) are children of Wazuh's built-in JSON parent rule `86600`. The Manager installer verifies that this parent is present before applying the project rules. Auditd detections inherit from Wazuh's built-in Auditd grouping rule `80700`; enhanced YARA rules inherit from the project's base YARA rule `100501`.
 
+## Alert Level Classification
+
+| Severity | Wazuh Level | Description | Telegram Notification |
+|---|---|---|---|
+| **Critical** | `12–15` | Alerts demanding immediate attention. | Yes |
+| **High** | `8–11` | Alerts that should be addressed, but are non-urgent. | No |
+| **Medium** | `4–7` | Alerts that can be used in correlation or to help triage a Critical or High severity alert. | No |
+| **Low** | `0–3` | Informational alerts. | No |
+
 ## Built-in successful system-user login rule adjustment
 
 The Manager setup overrides Wazuh's built-in rule `40101` at **level 5** instead of its default level 12. Rule 40101 is not a generic successful-login rule: it matches a successful authentication when the username is in Wazuh's built-in `SYS_USERS` list (which includes names such as `user` and `nobody`). The original match condition, description, MITRE mapping and groups are retained; only the alert level is changed.
