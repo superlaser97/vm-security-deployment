@@ -59,6 +59,19 @@ with tempfile.TemporaryDirectory(prefix="wazuh-rule-validation-") as temporary:
     )
     assert passed_override.returncode == 0, passed_override.stdout + passed_override.stderr
 
+    # Refuse to apply the override if the expected built-in rule is absent.
+    manager_without_builtin = base / "manager-without-builtin"
+    (manager_without_builtin / "ruleset" / "rules").mkdir(parents=True)
+    (manager_without_builtin / "etc" / "rules").mkdir(parents=True)
+    missing_builtin = subprocess.run(
+        [sys.executable, str(VALIDATOR), str(manager_without_builtin), str(login_override)],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert missing_builtin.returncode != 0
+    assert "built-in rule 40101" in missing_builtin.stderr
+
     invalid_override = base / "invalid-override.xml"
     invalid_override.write_text(
         '<group name="test,"><rule id="40101" level="3">'
