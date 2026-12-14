@@ -41,6 +41,9 @@ integration_event='{"timestamp":"2026-12-08T02:23:00Z","event_type":"security_in
 
 assert_rule "ClamAV JSON detection" 100500 12 "$clamav_event"
 assert_rule "Scanner error JSON detection" 100502 8 "$error_event"
+system_login_event='May 20 12:00:52 ubuntulab2204 sshd[11279]: Accepted password for user from 172.28.8.190 port 55348 ssh2'
+assert_rule "Successful system-user SSH login uses reduced severity" 40101 5 "$system_login_event"
+
 assert_rule "Endpoint integration JSON event" 100599 3 "$integration_event"
 
 yara_event() {
