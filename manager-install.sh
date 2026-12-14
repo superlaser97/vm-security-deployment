@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-line bootstrap for configuring an already-installed Wazuh Manager.
+# Bootstrap installer for configuring an already-installed Wazuh Manager.
 set -Eeuo pipefail
 umask 027
 REPOSITORY="superlaser97/vm-security-deployment"
