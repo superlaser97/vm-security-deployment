@@ -34,10 +34,10 @@ The script sends a test message before creating OpenSearch resources. Since mana
 
 - A Notifications custom webhook channel named VM Security Telegram.
 - An Alerting query-level monitor named VM Security Telegram Critical Alerts, scheduled once per minute against wazuh-alerts-*.
-- A malware-only Alerting monitor that runs once per minute against `wazuh-alerts-*`.
-- Telegram messages containing up to five matching records, including agent name, IP address, rule ID, rule level, description and timestamp.
+- A severity-and-detection Alerting monitor that runs once per minute against `wazuh-alerts-*`.
+- Telegram messages containing up to 20 matching records, including agent name, IP address, rule ID, rule level, description and timestamp.
 
-The monitor no longer uses a broad `rule.level >= 12` threshold. It uses detection-specific filters:
+The monitor uses two OR-combined inclusion paths: every alert with `rule.level >= 12`, regardless of rule ID, and selected detection-specific rules below level 12. This means high-severity built-in detections such as rule `40501` are included without maintaining an exhaustive rule-ID allowlist. The selected lower-level path retains these detection-specific filters:
 
 | Source | Included detections |
 |---|---|
@@ -45,17 +45,17 @@ The monitor no longer uses a broad `rule.level >= 12` threshold. It uses detecti
 | Linux YARA | Rules `110200` (critical) and `110201` (high). Medium/low rule `110202` is excluded. |
 | Windows Defender | Built-in rules `62113`, `62123` and `62124` (Defender Event IDs `1006`, `1116` and `1117`), only when the structured `data.win.eventdata.categoryName` field exactly matches an allowlisted malware category. |
 
-Successful logins such as rule `40101`, routine system events, scanner errors and Defender events whose structured category is not allowlisted do not trigger this monitor. The filter uses exact values from `data.win.eventdata.categoryName`, rather than searching the raw `data.win.system.message`. Microsoft classifies potentially unwanted applications separately from malware. See [Microsoft's malware and PUA classification](https://learn.microsoft.com/en-us/defender-xdr/criteria).
+Alerts below level 12 do not trigger unless they match the detection-specific path. Successful logins such as rule `40101`, routine system events, scanner errors and Defender events whose structured category is not allowlisted are therefore excluded when below level 12. Any such event at level 12 or higher is included by the severity path. The filter uses exact values from `data.win.eventdata.categoryName`, rather than searching the raw `data.win.system.message`. Microsoft classifies potentially unwanted applications separately from malware. See [Microsoft's malware and PUA classification](https://learn.microsoft.com/en-us/defender-xdr/criteria).
 
 The monitor's query is managed by the installer. Rerun the Manager installer with `--telegram` to update an existing monitor to the current filter; it is updated in place when the chat/topic still matches.
 
 ## Telegram message content
 
-The monitor sends one Telegram `sendMessage` text message when its trigger fires. The message contains a heading followed by up to five Wazuh alert summaries:
+The monitor sends one Telegram `sendMessage` text message when its trigger fires. The message contains a heading followed by up to 20 Wazuh alert summaries:
 
 ```text
-🚨 WAZUH MALWARE DETECTION(S)
-The following malware detection(s) were recorded in the last minute:
+🚨 WAZUH SECURITY ALERT(S)
+The following security alert(s) were recorded in the last minute:
 
 Agent: <agent.name>
 IP: <agent.ip>
@@ -75,7 +75,7 @@ The template maps each line to these indexed alert fields:
 | Description | `_source.rule.description` |
 | Time | `_source.timestamp` |
 
-When more than one alert matches a monitor evaluation, the common summary is repeated for each result in the same Telegram message, followed by Windows-specific fields when available. The query sorts newest first and requests at most five records. If a Telegram forum topic ID was configured, the message is sent to that topic; otherwise it is sent to the general chat.
+When more than one alert matches a monitor evaluation, the common summary is repeated for each result in the same Telegram message, followed by Windows-specific fields when available. The query sorts newest first and requests at most 20 records. If a Telegram forum topic ID was configured, the message is sent to that topic; otherwise it is sent to the general chat.
 
 ### Example from the Windows Defender EICAR event
 
@@ -108,10 +108,10 @@ The message also omits the agent ID, manager name, event record ID, full raw Win
 
 - The query-level monitor is scheduled once per minute.
 - Each evaluation searches `wazuh-alerts-*` for timestamps in the preceding one-minute window.
-- Results are sorted newest first and limited to five records. At most five matching alert records are included in one Telegram message per evaluation.
+- Results are sorted newest first and limited to 20 records. At most 20 matching alert records are included in one Telegram message per evaluation; this is a cap, not pagination, so excess matches in a single window are not included.
 - The trigger fires when the query returns at least one record.
 - The Telegram action has a one-minute throttle.
-- Wazuh rule level is displayed for context; it is **not** used as the notification threshold. A matching event can be sent at a low Wazuh level, including Defender rule `62124` at level 3.
+- Wazuh rule level is both displayed and used as an inclusion condition: all level-12+ alerts qualify, while selected detections such as Defender rule `62124` can also qualify at level 3.
 
 The schedule and query window are operational settings, not a guarantee of delivery at an exact second. Delivery also depends on the OpenSearch Alerting/Notifications plugins and Telegram API being available.
 
@@ -150,7 +150,7 @@ These lines are inside a conditional `data.win.eventdata` section. Linux ClamAV 
 
 The template does not send every indexed field. For example, it omits `detectionUser`, `remediationUser`, Defender engine/version fields, event record ID, manager name and the full raw event message. Add other fields only through an explicit template change and validate their availability against real indexed event samples.
 
-**Message-size consideration:** Telegram limits text-message length. The file path is the most variable field and can be lengthy; multiple Windows events in one evaluation may produce a large combined message. Keep this in mind when reviewing the five-record query limit and avoid adding the entire raw event JSON.
+**Message-size consideration:** Telegram limits text-message length. The file path is the most variable field and can be lengthy; multiple events in one evaluation may produce a large combined message. The 20-result cap does not guarantee that a message containing 20 large records will fit Telegram's limit. Validate worst-case message sizes and consider splitting or batching before production use; do not add the entire raw event JSON.
 
 ## Security and operational notes
 
