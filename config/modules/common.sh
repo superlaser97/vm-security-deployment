@@ -13,7 +13,7 @@ detect_os() {
 
 validate_os() {
   case "$OS_ID:$OS_VERSION_ID" in
-    ubuntu:22.04*|ubuntu:24.04*|ubuntu:26.04*|debian:12*|debian:13*|rocky:9*|rhel:9*|fedora:44*|fedora:45*) ;;
+    ubuntu:22.04*|ubuntu:24.04*|ubuntu:26.04*|debian:12*|debian:13*|rocky:9*|rocky:10*|rhel:9*|fedora:44*|fedora:45*) ;;
     *) die "Unsupported release: $OS_ID $OS_VERSION_ID." ;;
   esac
 }
