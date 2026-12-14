@@ -20,7 +20,9 @@ MONITOR_NAME = "VM Security Telegram Critical Alerts"
 # Telegram notifications are deliberately allowlisted by detection type, not
 # by Wazuh severity alone. A high rule level can also describe routine events.
 LINUX_MALWARE_RULE_IDS = ("100500", "110200", "110201")
-WINDOWS_DEFENDER_DETECTION_RULE_IDS = ("62113", "62123")
+# 62124 is Defender Event ID 1117: remediation/action taken after detection.
+# Keep it behind the same malware-family message filter to exclude PUA-only events.
+WINDOWS_DEFENDER_DETECTION_RULE_IDS = ("62113", "62123", "62124")
 WINDOWS_DEFENDER_MALWARE_FAMILIES = (
     "Virus",
     "Trojan",
