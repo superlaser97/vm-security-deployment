@@ -47,6 +47,7 @@ check_supported ubuntu 26.04.1 debian apt
 check_supported debian 12 debian apt
 check_supported debian 13 debian apt
 check_supported rocky 9 rhel dnf
+check_supported rocky 10 rhel dnf
 check_supported rhel 9 rhel dnf
 check_supported fedora 44 rhel dnf
 check_supported fedora 45 rhel dnf
