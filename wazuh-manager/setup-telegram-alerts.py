@@ -33,6 +33,7 @@ WINDOWS_DEFENDER_MALWARE_FAMILIES = (
     "Botnet",
 )
 MONITOR_ENDPOINT = "/_plugins/_alerting/monitors"
+ALERTING_BOOTSTRAP_MONITOR_NAME = "vm-security-deployment Alerting Index Bootstrap (temporary)"
 NOTIFICATIONS_ENDPOINT = "/_plugins/_notifications"
 
 
@@ -446,6 +447,145 @@ def monitor_has_current_malware_filter(monitor_source: dict[str, Any]) -> bool:
     )
 
 
+def build_alerting_bootstrap_monitor() -> dict[str, Any]:
+    """Build a harmless monitor that initialises the Alerting config index."""
+    return {
+        "type": "monitor",
+        "name": ALERTING_BOOTSTRAP_MONITOR_NAME,
+        "monitor_type": "query_level_monitor",
+        "enabled": True,
+        "schedule": {
+            "period": {
+                "interval": 5,
+                "unit": "MINUTES",
+            }
+        },
+        "inputs": [
+            {
+                "search": {
+                    "indices": ["wazuh-alerts-*"],
+                    "query": {
+                        "size": 0,
+                        "query": {"match_none": {}},
+                    },
+                }
+            }
+        ],
+        "triggers": [
+            {
+                "name": "No-op trigger",
+                "severity": "1",
+                "condition": {
+                    "script": {
+                        "source": "return false;",
+                        "lang": "painless",
+                    }
+                },
+                "actions": [],
+            }
+        ],
+    }
+
+
+def is_missing_alerting_config_index_error(exc: SetupError) -> bool:
+    """Match only the Alerting plugin's missing configuration-index response."""
+    message = str(exc)
+    return (
+        "HTTP 404" in message
+        and ".opendistro-alerting-config" in message
+        and (
+            "IndexNotFoundException" in message
+            or "Configured indices are not found" in message
+        )
+    )
+
+
+def cleanup_stale_alerting_bootstrap_monitors(api: OpenSearchAPI) -> None:
+    """Remove an initializer monitor left behind by an interrupted prior run."""
+    result = api.request(
+        f"{MONITOR_ENDPOINT}/_search",
+        method="POST",
+        payload={
+            "size": 100,
+            "query": {"match": {"monitor.name": ALERTING_BOOTSTRAP_MONITOR_NAME}},
+        },
+    )
+    hits = result.get("hits", {}).get("hits", [])
+    for hit in hits:
+        document = hit.get("_source", {})
+        source = document.get("monitor", document)
+        if source.get("name") != ALERTING_BOOTSTRAP_MONITOR_NAME:
+            continue
+        monitor_id = str(hit.get("_id", ""))
+        if not monitor_id:
+            raise SetupError(
+                "Found a stale Alerting bootstrap monitor but OpenSearch did not "
+                "return its monitor ID; remove it from Alerting > Monitors manually."
+            )
+        api.request(
+            f"{MONITOR_ENDPOINT}/{urllib.parse.quote(monitor_id, safe='')}",
+            method="DELETE",
+        )
+        print(f"Removed stale temporary Alerting bootstrap monitor (ID: {monitor_id}).")
+
+
+def ensure_alerting_config_index(api: OpenSearchAPI) -> None:
+    """Verify Alerting and initialise its system index when it is missing.
+
+    OpenSearch creates .opendistro-alerting-config when the first monitor is
+    registered. On a fresh Wazuh Indexer, the monitor search can therefore
+    return a 404 until a monitor has been created once. The temporary monitor
+    below has a match_none query, an always-false trigger and no actions.
+    """
+    search_path = f"{MONITOR_ENDPOINT}/_search"
+    search_payload = {"size": 0, "query": {"match_none": {}}}
+
+    try:
+        api.request(search_path, method="POST", payload=search_payload)
+    except SetupError as exc:
+        if not is_missing_alerting_config_index_error(exc):
+            raise
+
+        print(
+            "OpenSearch Alerting configuration index is missing; "
+            "initialising it with a temporary no-op monitor."
+        )
+        created = api.request(
+            MONITOR_ENDPOINT,
+            method="POST",
+            payload=build_alerting_bootstrap_monitor(),
+        )
+        monitor_id = str(created.get("_id", ""))
+        if not monitor_id:
+            raise SetupError(
+                "OpenSearch accepted the temporary Alerting bootstrap monitor "
+                "but did not return its ID. Check Alerting > Monitors and remove "
+                f"'{ALERTING_BOOTSTRAP_MONITOR_NAME}' if it was created."
+            )
+
+        try:
+            api.request(
+                f"{MONITOR_ENDPOINT}/{urllib.parse.quote(monitor_id, safe='')}",
+                method="DELETE",
+            )
+        except SetupError as cleanup_error:
+            raise SetupError(
+                "The Alerting configuration index was initialised, but the "
+                "temporary no-op monitor could not be removed. Remove the monitor "
+                f"'{ALERTING_BOOTSTRAP_MONITOR_NAME}' (ID: {monitor_id}) from "
+                "Alerting > Monitors before rerunning."
+            ) from cleanup_error
+
+        # Verify that the index is now available before continuing.
+        api.request(search_path, method="POST", payload=search_payload)
+        print("Initialised the Alerting configuration index and removed the temporary monitor.")
+    else:
+        # Recover cleanly if a previous run was interrupted after creating its probe.
+        cleanup_stale_alerting_bootstrap_monitors(api)
+
+    print("OpenSearch Alerting plugin is available.")
+
+
 def find_existing_monitor(
     api: OpenSearchAPI, channel_id: str, chat_id: str, thread_id: str
 ) -> dict[str, Any] | None:
@@ -620,12 +760,7 @@ def main() -> int:
             )
         else:
             print("Indexer authentication and TLS validation succeeded.")
-        api.request(
-            f"{MONITOR_ENDPOINT}/_search",
-            method="POST",
-            payload={"size": 0, "query": {"match_none": {}}},
-        )
-        print("OpenSearch Alerting plugin is available.")
+        ensure_alerting_config_index(api)
         api.request(f"{NOTIFICATIONS_ENDPOINT}/features")
         print("OpenSearch Notifications plugin is available.")
 
