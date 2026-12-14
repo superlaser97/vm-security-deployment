@@ -10,23 +10,19 @@ die() {
 }
 
 check_supported() {
-  local distro="$1" version="$2" family="$3" manager="$4"
+  local distro="$1" version="$2" family="$3" manager="$4" expected_family expected_manager
   OS_ID="$distro"
   OS_VERSION_ID="$version"
   validate_os
-  detect_family_test "$distro"
-  [[ "$OS_FAMILY" == "$family" && "$OS_PKG_MANAGER" == "$manager" ]] ||
-    die "$distro $version mapped to $OS_FAMILY/$OS_PKG_MANAGER, expected $family/$manager"
-  printf 'PASS: %s %s (%s/%s)\n' "$distro" "$version" "$family" "$manager"
-}
-
-detect_family_test() {
-  case "$1" in
-    ubuntu|debian) OS_FAMILY=debian; OS_PKG_MANAGER=apt ;;
-    rocky|almalinux|rhel|ol|fedora|amzn) OS_FAMILY=rhel; OS_PKG_MANAGER=dnf ;;
-    opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles) OS_FAMILY=suse; OS_PKG_MANAGER=zypper ;;
-    arch|manjaro|endeavouros) OS_FAMILY=arch; OS_PKG_MANAGER=pacman ;;
+  case "$distro" in
+    ubuntu|debian) expected_family=debian; expected_manager=apt ;;
+    rocky|almalinux|rhel|ol|fedora|amzn) expected_family=rhel; expected_manager=dnf ;;
+    opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles) expected_family=suse; expected_manager=zypper ;;
+    arch|manjaro|endeavouros) expected_family=arch; expected_manager=pacman ;;
   esac
+  [[ "$expected_family" == "$family" && "$expected_manager" == "$manager" ]] ||
+    die "$distro $version maps to $expected_family/$expected_manager, expected $family/$manager"
+  printf 'PASS: %s %s (%s/%s)\\n' "$distro" "$version" "$family" "$manager"
 }
 
 check_supported ubuntu 22.04 debian apt
