@@ -205,7 +205,7 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
         ],
         "triggers": [
             {
-                "name": "Malware or threat detection",
+                "name": "High-severity or selected security detection",
                 "severity": "1",
                 "condition": {
                     "script": {
@@ -215,7 +215,7 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
                 },
                 "actions": [
                     {
-                        "name": "Send malware detection to Telegram",
+                        "name": "Send security alert to Telegram",
                         "destination_id": channel_id,
                         "message_template": {
                             "source": json.dumps(telegram_payload, ensure_ascii=False),
@@ -664,7 +664,7 @@ def configure_monitor(
             return monitor_id
 
         # Preserve OpenSearch-generated IDs and state metadata when replacing
-        # the managed monitor's old severity-only query with the malware allowlist.
+        # the managed monitor's previous notification query with the current coverage filter.
         update_payload = expected_monitor
         update_payload["enabled"] = current_source.get("enabled", True)
         for key in ("enabled_time", "schema_version", "user", "rbac_roles"):
