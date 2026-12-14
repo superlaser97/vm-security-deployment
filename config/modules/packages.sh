@@ -46,7 +46,9 @@ install_base_packages() {
           else
             log "WARNING: subscription-manager is unavailable; enable CodeReady Builder before installing EPEL packages."
           fi
-          install_missing_packages epel-release
+          if ! package_is_installed epel-release; then
+            dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
+          fi
           ;;
       esac
       if [[ "$OS_ID" == fedora ]]; then
