@@ -75,7 +75,7 @@ The template maps each line to these indexed alert fields:
 | Description | `_source.rule.description` |
 | Time | `_source.timestamp` |
 
-When more than one alert matches a monitor evaluation, the five-line record is repeated for each result in the same Telegram message. The query sorts newest first and requests at most five records. If a Telegram forum topic ID was configured, the message is sent to that topic; otherwise it is sent to the general chat.
+When more than one alert matches a monitor evaluation, the common summary is repeated for each result in the same Telegram message, followed by Windows-specific fields when available. The query sorts newest first and requests at most five records. If a Telegram forum topic ID was configured, the message is sent to that topic; otherwise it is sent to the general chat.
 
 ### Example from the Windows Defender EICAR event
 
@@ -102,7 +102,7 @@ Detection time: 2026-12-14T02:31:26.615Z
 
 The Windows-specific lines are rendered only when their corresponding `data.win.eventdata` values exist. Each optional value is wrapped in a Mustache section, so absent fields are omitted rather than shown as empty labels. The path is copied from the Defender event and can contain local usernames, file names, URLs or process metadata; treat the Telegram destination as security-sensitive.
 
-The message also omits the agent ID, manager name, event record ID and full raw Windows event message. The full event remains available in Wazuh Dashboard/Indexer for investigation.
+The message also omits the agent ID, manager name, event record ID, full raw Windows event message and other Defender metadata such as detection/remediation user and engine versions. The full event remains available in Wazuh Dashboard/Indexer for investigation.
 
 ### Scheduling, event window and throttling
 
