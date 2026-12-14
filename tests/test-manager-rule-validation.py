@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix="wazuh-rule-validation-") as temporary:
     invalid_override = base / "invalid-override.xml"
     invalid_override.write_text(
         '<group name="test,"><rule id="40101" level="3">'
-        '<description>Missing overwrite flag</description></rule></group>\\n',
+        '<description>Missing overwrite flag</description></rule></group>\n',
         encoding="utf-8",
     )
     rejected_override = subprocess.run(
