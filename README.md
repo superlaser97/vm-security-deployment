@@ -119,7 +119,7 @@ In Wazuh, check that the endpoint is connected and assigned to the expected grou
 Start with the quick-start steps above. The other documents are optional references for administrators:
 
 - [Wazuh Manager setup](wazuh-manager/README.md) — the Manager configuration steps and options.
-- [Dashboard setup](docs/dashboard-setup.md) — import the platform-wide Wazuh Alert Overview or Linux VM Security dashboard.
+- [Dashboard setup](docs/dashboard-setup.md) — import the Wazuh Alert Overview, Linux VM Security or Windows VM Security dashboard.
 - [Windows endpoint guide](windows/README.md) — Windows-specific checks and options.
 - [Detection profiles](docs/detection-profiles.md) — what the Linux monitoring rules watch.
 - [Rule reference](docs/rule-reference.md) — custom Linux rule IDs and alert levels.
