@@ -62,7 +62,11 @@ CRON
 ROTATE
 
   local cron_service
-  if [[ "$OS_FAMILY" == debian ]]; then cron_service=cron; else cron_service=crond; fi
+  case "$OS_PKG_MANAGER" in
+    apt) cron_service=cron ;;
+    pacman) cron_service=cronie ;;
+    *) cron_service=crond ;;
+  esac
   systemctl enable "$cron_service"
   if ! systemctl is-active --quiet "$cron_service"; then systemctl start "$cron_service"; fi
 }
