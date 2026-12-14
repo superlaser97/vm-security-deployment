@@ -13,6 +13,7 @@ By default this:
 
 - Creates or checks the linux-servers and windows-servers Agent groups.
 - Installs and validates the project's Linux custom rules.
+- Overrides Wazuh rule `40101` to level `5` for successful logins by built-in system-user accounts, keeping these below level-12 malware detections.
 - Applies the shared Agent configuration for Linux and Windows.
 - Restarts Wazuh Manager only when the managed configuration changes.
 
