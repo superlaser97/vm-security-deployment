@@ -14,6 +14,7 @@ wazuh_home = pathlib.Path(sys.argv[1])
 source_files = [pathlib.Path(item) for item in sys.argv[2:]]
 managed_names = {
     "linux_security_rules.xml",
+    "linux_security_authentication_overrides.xml",
     "linux_security_auditd_enhanced.xml",
     "linux_security_yara_enhanced.xml",
 }
@@ -58,9 +59,17 @@ for source in source_files:
                 f"Duplicate incoming rule ID {rule_id}: {incoming[rule_id]} and {source}"
             )
         if rule_id in existing:
-            raise SystemExit(
-                f"Rule ID collision {rule_id}: incoming {source}; existing {existing[rule_id]}"
+            existing_path = pathlib.Path(existing[rule_id])
+            is_managed_login_override = (
+                rule_id == "40101"
+                and source.name == "linux_security_authentication_overrides.xml"
+                and element.attrib.get("overwrite", "").lower() == "yes"
+                and existing_path.is_relative_to(wazuh_home / "ruleset" / "rules")
             )
+            if not is_managed_login_override:
+                raise SystemExit(
+                    f"Rule ID collision {rule_id}: incoming {source}; existing {existing[rule_id]}"
+                )
         incoming[rule_id] = str(source)
         parent = element.find("if_sid")
         if parent is not None and parent.text:
