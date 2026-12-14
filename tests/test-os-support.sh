@@ -32,9 +32,8 @@ check_supported() {
   validate_os
   case "$distro" in
     ubuntu|debian) expected_family=debian; expected_manager=apt ;;
-    rocky|almalinux|rhel|ol|fedora|amzn) expected_family=rhel; expected_manager=dnf ;;
-    opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles|opensuse) expected_family=suse; expected_manager=zypper ;;
-    arch|manjaro|endeavouros) expected_family=arch; expected_manager=pacman ;;
+    rocky|rhel|fedora) expected_family=rhel; expected_manager=dnf ;;
+    *) die "Unexpected distribution in supported test: $distro" ;;
   esac
   [[ "$expected_family" == "$family" && "$expected_manager" == "$manager" ]] ||
     die "$distro $version maps to $expected_family/$expected_manager, expected $family/$manager"
@@ -48,17 +47,14 @@ check_supported ubuntu 26.04.1 debian apt
 check_supported debian 12 debian apt
 check_supported debian 13 debian apt
 check_supported rocky 9 rhel dnf
-check_supported almalinux 9 rhel dnf
 check_supported rhel 9 rhel dnf
-check_supported ol 9 rhel dnf
 check_supported fedora 44 rhel dnf
 check_supported fedora 45 rhel dnf
 check_unsupported amzn 2023
-check_supported opensuse-leap 16.0 suse zypper
-check_supported opensuse 16.0 suse zypper
-check_supported arch rolling arch pacman
-check_supported manjaro rolling arch pacman
-check_supported endeavouros rolling arch pacman
+check_unsupported almalinux 9
+check_unsupported ol 9
+check_unsupported opensuse-leap 16.0
+check_unsupported arch rolling
 
 if output="$(bash -c '
   source "$1"
