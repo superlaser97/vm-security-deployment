@@ -51,9 +51,11 @@ install_base_packages() {
           fi
           ;;
       esac
-      if [[ "$OS_ID" == fedora ]]; then
-        install_missing_packages clamav clamav-freshclam yara
+      if [[ "$OS_ID" == fedora || ( "$OS_ID" == rocky && "$OS_VERSION_ID" == 10* ) ]]; then
+        # Fedora and EPEL 10 publish the updater as clamav-freshclam.
+        install_missing_packages clamav clamav-freshclam clamd yara
       else
+        # EPEL 9 uses the clamav-update package name.
         install_missing_packages clamav clamd clamav-update yara
       fi
       ;;
