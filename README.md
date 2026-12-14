@@ -43,7 +43,7 @@ The installer downloads the package and configures the endpoint. Downloading and
 - YARA scanning using rules that you provide.
 - A daily malware scan (default: 02:15 local time).
 
-Supported Linux releases: Ubuntu 22.04/24.04/26.04 LTS, Debian 12/13, Rocky Linux 9, AlmaLinux 9, RHEL 9, Oracle Linux 9, Fedora 44/45, Amazon Linux 2023, openSUSE Leap 16 and Arch-based distributions (Arch Linux, Manjaro and EndeavourOS). Ubuntu 26.04.1 is included under 26.04 LTS. Arch-based distributions are rolling releases; compatibility must be revalidated as packages change. The VM needs root/sudo access and HTTPS access to the operating-system and Wazuh package repositories.
+Supported Linux releases: Ubuntu 22.04/24.04/26.04 LTS, Debian 12/13, Rocky Linux 9, AlmaLinux 9, RHEL 9, Oracle Linux 9, Fedora 44/45, Amazon Linux 2023, openSUSE Leap 16 and Arch-based distributions (Arch Linux, Manjaro and EndeavourOS) are detected by the platform layer but are not yet fully supported for end-to-end installation because a vetted Wazuh Agent package source is not configured for pacman. Ubuntu 26.04.1 is included under 26.04 LTS. The VM needs root/sudo access and HTTPS access to the operating-system and Wazuh package repositories.
 
 ## 3. Install on Windows VMs
 
