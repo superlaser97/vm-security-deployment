@@ -5,7 +5,7 @@
 
 A simple way to add endpoint security monitoring to Linux and Windows virtual machines that already report to Wazuh.
 
-**You only need to run one command on each machine.** Set up the Wazuh Manager once, then install the relevant endpoint package on each VM.
+Download and run the Wazuh Manager setup once, then download and run the relevant endpoint installer on each VM. The separate download and execution steps keep interactive prompts connected to the terminal.
 
 > This project does not install Wazuh Manager, Indexer or Dashboard. It adds this project's rules and endpoint groups to an existing Wazuh Manager.
 
@@ -118,7 +118,7 @@ In Wazuh, check that the endpoint is connected and assigned to the expected grou
 
 Start with the quick-start steps above. The other documents are optional references for administrators:
 
-- [Wazuh Manager setup](wazuh-manager/README.md) — the one-command Manager configuration and options.
+- [Wazuh Manager setup](wazuh-manager/README.md) — the Manager configuration steps and options.
 - [Dashboard setup](docs/dashboard-setup.md) — import and use the Linux security dashboard.
 - [Windows endpoint guide](windows/README.md) — Windows-specific checks and options.
 - [Detection profiles](docs/detection-profiles.md) — what the Linux monitoring rules watch.
@@ -132,7 +132,7 @@ Start with the quick-start steps above. The other documents are optional referen
 - Test on a non-production VM before wider deployment.
 - Malware scans use CPU and disk I/O. Adjust the schedule and scan paths to suit the VM.
 - Review any detections before taking action; legitimate administrative activity can trigger audit alerts.
-- The one-line commands download and run scripts as administrator/root. Review the scripts first, or pin a reviewed Git reference for repeatable deployment.
+- The installation commands download scripts and then run them as administrator/root. Review the scripts first, or pin a reviewed Git reference for repeatable deployment.
 
 ## License
 
