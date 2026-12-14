@@ -21,9 +21,9 @@ validate_os() {
 # Wazuh rejects generic localhost-style agent names during enrollment. Validate
 # the effective name before installing packages or changing endpoint state.
 validate_agent_name() {
-  local agent_name="\${1:-}"
-  local normalized="\${agent_name,,}"
-  normalized="\${normalized%.}"
+  local agent_name="${1:-}"
+  local normalized="${agent_name,,}"
+  normalized="${normalized%.}"
 
   case "$normalized" in
     ""|localhost|localhost.*|localhost4|localhost4.*|localhost6|localhost6.*|"(none)"|none|unknown)
