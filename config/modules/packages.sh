@@ -15,8 +15,6 @@ install_missing_packages() {
   log "Installing missing OS packages: ${missing[*]}"
   case "$OS_PKG_MANAGER" in
     apt) apt-get update ;;
-    pacman) pacman -Sy --noconfirm ;;
-    zypper) zypper --non-interactive refresh ;;
   esac
   pkg_install "${missing[@]}"
 }
@@ -32,17 +30,14 @@ install_base_packages() {
       if [[ "$OS_ID" == rocky || "$OS_ID" == rhel ]]; then
         install_missing_packages dnf-plugins-core
       fi
-      if [[ "$OS_ID" == rocky ]]; then
-        if ! dnf repolist --enabled 2>/dev/null | grep -Eiq '^[[:space:]]*crb([[:space:]]|$)'; then
-          dnf config-manager --set-enabled crb || log "WARNING: CRB could not be enabled automatically; confirm repository configuration"
-        fi
-      fi
       case "$OS_ID" in
         rocky)
+          if ! dnf repolist --enabled 2>/dev/null | grep -Eiq '^[[:space:]]*crb([[:space:]]|$)'; then
+            dnf config-manager --set-enabled crb || log "WARNING: CRB could not be enabled automatically; verify repository configuration."
+          fi
           install_missing_packages epel-release
           ;;
         rhel)
-          install_missing_packages epel-release
           if command -v subscription-manager >/dev/null 2>&1; then
             local rhel_arch
             rhel_arch="$(uname -m)"
@@ -51,6 +46,7 @@ install_base_packages() {
           else
             log "WARNING: subscription-manager is unavailable; enable CodeReady Builder before installing EPEL packages."
           fi
+          install_missing_packages epel-release
           ;;
       esac
       if [[ "$OS_ID" == fedora ]]; then
