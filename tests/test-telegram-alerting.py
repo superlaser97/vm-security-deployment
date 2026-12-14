@@ -110,7 +110,8 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         self.assertNotIn("110202", serialized)  # medium/low YARA metadata
         self.assertNotIn("40101", serialized)  # successful login
         self.assertNotIn("rule.level", serialized)
-        self.assertIn("data.win.system.message", serialized)
+        self.assertIn("data.win.eventdata.categoryName", serialized)
+        self.assertNotIn("data.win.system.message", serialized)
         self.assertEqual(
             monitor["triggers"][0]["condition"]["script"]["source"],
             "ctx.results[0].hits.total.value > 0",
@@ -120,23 +121,33 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         )["text"]
         self.assertIn("WAZUH MALWARE DETECTION(S)", message)
 
-    def test_windows_defender_rules_require_a_malware_family_phrase(self) -> None:
+    def test_windows_defender_rules_require_an_allowlisted_structured_category(self) -> None:
         detection_filter = MODULE.build_malware_detection_filter()
         windows_filter = detection_filter["bool"]["should"][1]
         self.assertEqual(
             windows_filter["bool"]["filter"][0]["terms"]["rule.id"],
             ["62113", "62123", "62124"],
         )
-        message_filter = windows_filter["bool"]["filter"][1]["bool"]
-        self.assertEqual(message_filter["minimum_should_match"], 1)
-        phrases = [
-            item["match_phrase"]["data.win.system.message"]
-            for item in message_filter["should"]
-        ]
-        self.assertIn("Name: Virus", phrases)
-        self.assertIn("Category: Virus", phrases)
-        self.assertNotIn("Name: PUA", phrases)
-        self.assertNotIn("Category: Potentially unwanted software", phrases)
+        self.assertEqual(
+            windows_filter["bool"]["filter"][1]["terms"][
+                "data.win.eventdata.categoryName"
+            ],
+            [
+                "Virus",
+                "Trojan",
+                "Worm",
+                "Backdoor",
+                "Ransomware",
+                "Rootkit",
+                "Spyware",
+                "Exploit",
+                "Botnet",
+            ],
+        )
+        serialized = json.dumps(windows_filter)
+        self.assertNotIn("data.win.system.message", serialized)
+        self.assertNotIn("Potentially unwanted software", serialized)
+        self.assertNotIn('"PUA"', serialized)
 
     def test_monitor_uses_expected_malware_filter_for_idempotency(self) -> None:
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890")

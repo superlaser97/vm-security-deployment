@@ -21,9 +21,10 @@ MONITOR_NAME = "VM Security Telegram Critical Alerts"
 # by Wazuh severity alone. A high rule level can also describe routine events.
 LINUX_MALWARE_RULE_IDS = ("100500", "110200", "110201")
 # 62124 is Defender Event ID 1117: remediation/action taken after detection.
-# Keep it behind the same malware-family message filter to exclude PUA-only events.
+# Defender categoryName is a keyword field in the Wazuh Indexer, so filter it
+# with exact terms rather than matching phrases inside the raw event message.
 WINDOWS_DEFENDER_DETECTION_RULE_IDS = ("62113", "62123", "62124")
-WINDOWS_DEFENDER_MALWARE_FAMILIES = (
+WINDOWS_DEFENDER_MALWARE_CATEGORIES = (
     "Virus",
     "Trojan",
     "Worm",
@@ -91,28 +92,18 @@ def build_malware_detection_filter() -> dict[str, Any]:
     """Allow actual malware detections, not every high-severity Wazuh event.
 
     Linux: ClamAV malware findings and high/critical YARA metadata findings.
-    Windows: Defender malware detection events whose raw event message carries
-    a malware family/category. PUA-only events are intentionally excluded.
+    Windows: Defender detection/action rules with an allowlisted structured
+    categoryName. This exact keyword filter excludes PUA-only categories.
     """
-    defender_family_matches = []
-    for field_label in ("Name", "Category"):
-        for family in WINDOWS_DEFENDER_MALWARE_FAMILIES:
-            defender_family_matches.append(
-                {
-                    "match_phrase": {
-                        "data.win.system.message": f"{field_label}: {family}"
-                    }
-                }
-            )
-
     windows_defender_filter = {
         "bool": {
             "filter": [
                 {"terms": {"rule.id": list(WINDOWS_DEFENDER_DETECTION_RULE_IDS)}},
                 {
-                    "bool": {
-                        "should": defender_family_matches,
-                        "minimum_should_match": 1,
+                    "terms": {
+                        "data.win.eventdata.categoryName": list(
+                            WINDOWS_DEFENDER_MALWARE_CATEGORIES
+                        )
                     }
                 },
             ]

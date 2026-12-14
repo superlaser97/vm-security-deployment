@@ -43,9 +43,9 @@ The monitor no longer uses a broad `rule.level >= 12` threshold. It uses detecti
 |---|---|
 | Linux ClamAV | Rule `100500` — malware found. |
 | Linux YARA | Rules `110200` (critical) and `110201` (high). Medium/low rule `110202` is excluded. |
-| Windows Defender | Built-in rules `62113`, `62123` and `62124`, only when the raw event message contains an allowlisted malware-family phrase. These correspond to Defender Event IDs `1006`, `1116` and `1117`, respectively. |
+| Windows Defender | Built-in rules `62113`, `62123` and `62124` (Defender Event IDs `1006`, `1116` and `1117`), only when the structured `data.win.eventdata.categoryName` field exactly matches an allowlisted malware category. |
 
-Successful logins such as rule `40101`, routine system events, scanner errors and Defender events that do not meet the rule-ID and malware-family filters do not trigger this monitor. The Windows filter is a text-based family allowlist, not a structured negative check for `Category: PUA`; see the detailed behavior below. Microsoft classifies PUAs separately from malware. See [Microsoft's malware and PUA classification](https://learn.microsoft.com/en-us/defender-xdr/criteria).
+Successful logins such as rule `40101`, routine system events, scanner errors and Defender events whose structured category is not allowlisted do not trigger this monitor. The filter uses exact values from `data.win.eventdata.categoryName`, rather than searching the raw `data.win.system.message`. Microsoft classifies potentially unwanted applications separately from malware. See [Microsoft's malware and PUA classification](https://learn.microsoft.com/en-us/defender-xdr/criteria).
 
 The monitor's query is managed by the installer. Rerun the Manager installer with `--telegram` to update an existing monitor to the current filter; it is updated in place when the chat/topic still matches.
 
@@ -115,9 +115,9 @@ The message also omits the agent ID, manager name, event record ID, full raw Win
 
 The schedule and query window are operational settings, not a guarantee of delivery at an exact second. Delivery also depends on the OpenSearch Alerting/Notifications plugins and Telegram API being available.
 
-### Windows Defender family filter
+### Windows Defender category filter
 
-A Windows event must pass both the Defender rule-ID allowlist and an additional condition on `data.win.system.message`. The message must contain at least one of these phrases as `Name: <family>` or `Category: <family>`:
+A Windows event must pass both the Defender rule-ID allowlist and an exact category allowlist on the keyword field `data.win.eventdata.categoryName`. The permitted values are:
 
 - `Virus`
 - `Trojan`
@@ -129,7 +129,7 @@ A Windows event must pass both the Defender rule-ID allowlist and an additional 
 - `Exploit`
 - `Botnet`
 
-A PUA-only event whose message contains none of these family phrases is excluded. The query does not separately require `Category` to be something other than `PUA`; an event that contains an allowlisted family phrase in `Name` or `Category` can still match even if another part of the message mentions PUA.
+The query uses an OpenSearch `terms` condition, so the category must exactly equal one of these values. A PUA event with a category such as `Potentially unwanted software` is excluded because that value is not in the allowlist. The filter no longer uses `match_phrase` against `data.win.system.message`: that field is mapped as `keyword` in the tested Wazuh Indexer and does not support phrase matching within the full message value. The structured `categoryName` field is also mapped as `keyword`, making exact `terms` matching appropriate.
 
 ### Windows Defender enrichment fields
 
