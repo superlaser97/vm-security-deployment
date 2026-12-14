@@ -99,4 +99,80 @@ assert widget_by_id["linux-vm-security-malware-detail-search"]["type"] == "searc
 assert "data.file_sha256" in widget_by_id["linux-vm-security-malware-detail-search"]["attributes"]["columns"]
 assert "data.file_owner" in searches["linux-vm-security-malware-search"]["attributes"]["columns"]
 assert "data.audit.key" in searches["linux-vm-security-audit-search"]["attributes"]["columns"]
-print("PASS: 17 saved objects; dashboard has 10 visualizations, 2 investigation tables, and the Auditd field mapping is valid.")
+# Validate the platform-wide Wazuh Alert Overview package independently from
+# the Linux-only dashboard above. Its query must not inherit linux_security.
+OVERVIEW_PACKAGE = ROOT / "wazuh-dashboard" / "wazuh-alert-overview.ndjson"
+overview_objects = read_ndjson(OVERVIEW_PACKAGE)
+overview_by_id = {obj["id"]: obj for obj in overview_objects}
+assert len(overview_objects) == 3
+assert set(overview_by_id) == {
+    "wazuh-alert-overview-levels",
+    "wazuh-alert-overview-alert-details",
+    "wazuh-alert-overview-dashboard",
+}
+
+overview_viz = overview_by_id["wazuh-alert-overview-levels"]
+assert overview_viz["type"] == "visualization"
+assert overview_viz.get("migrationVersion", {}).get("visualization") == "7.10.0"
+overview_state = json.loads(overview_viz["attributes"]["visState"])
+assert overview_state["type"] == "histogram"
+assert overview_state["params"]["categoryAxes"][0]["position"] == "bottom"
+assert overview_state["params"]["valueAxes"][0]["position"] == "left"
+level_agg = next(agg for agg in overview_state["aggs"] if agg["type"] == "terms")
+assert level_agg["params"]["field"] == "rule.level"
+assert level_agg["params"]["size"] >= 16
+assert level_agg["params"]["order"] == "asc"
+assert level_agg["params"]["orderBy"] == "_key"
+overview_viz_source = json.loads(
+    overview_viz["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"]
+)
+assert overview_viz_source["query"]["query"] == ""
+assert "linux_security" not in json.dumps(overview_viz_source)
+assert any(
+    ref["type"] == "index-pattern" and ref["id"] == INDEX_ID
+    for ref in overview_viz["references"]
+)
+
+overview_search = overview_by_id["wazuh-alert-overview-alert-details"]
+assert overview_search["type"] == "search"
+assert overview_search["attributes"]["columns"] == [
+    "timestamp", "rule.level", "agent.ip", "agent.name", "rule.id", "rule.description"
+]
+assert overview_search["attributes"]["sort"] == [["timestamp", "desc"]]
+overview_search_source = json.loads(
+    overview_search["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"]
+)
+assert overview_search_source["query"]["query"] == ""
+assert "linux_security" not in json.dumps(overview_search_source)
+assert any(
+    ref["type"] == "index-pattern" and ref["id"] == INDEX_ID
+    for ref in overview_search["references"]
+)
+
+overview_dashboard = overview_by_id["wazuh-alert-overview-dashboard"]
+assert overview_dashboard["type"] == "dashboard"
+assert overview_dashboard["attributes"]["title"] == "Wazuh Alert Overview"
+assert overview_dashboard["attributes"]["timeFrom"] == "now-24h"
+assert overview_dashboard["attributes"]["timeTo"] == "now"
+assert overview_dashboard["attributes"]["refreshInterval"] == {"pause": True, "value": 0}
+overview_dashboard_source = json.loads(
+    overview_dashboard["attributes"]["kibanaSavedObjectMeta"]["searchSourceJSON"]
+)
+assert overview_dashboard_source["query"]["query"] == ""
+assert "linux_security" not in json.dumps(overview_dashboard_source)
+overview_panels = json.loads(overview_dashboard["attributes"]["panelsJSON"])
+assert len(overview_panels) == 2
+overview_refs = {ref["name"]: ref for ref in overview_dashboard["references"]}
+assert overview_refs["panel_0"]["type"] == "visualization"
+assert overview_refs["panel_0"]["id"] == overview_viz["id"]
+assert overview_refs["panel_1"]["type"] == "search"
+assert overview_refs["panel_1"]["id"] == overview_search["id"]
+assert any(
+    ref["type"] == "index-pattern" and ref["id"] == INDEX_ID
+    for ref in overview_dashboard["references"]
+)
+assert all(panel["version"] == "7.9.3" for panel in overview_panels)
+print(
+    "PASS: Linux VM Security objects remain valid; Wazuh Alert Overview has "
+    "a platform-wide level chart and alert-details table."
+)
