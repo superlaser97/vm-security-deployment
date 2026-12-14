@@ -28,22 +28,29 @@ install_base_packages() {
       install_missing_packages ca-certificates curl gnupg cron auditd audispd-plugins clamav clamav-freshclam yara python3 util-linux logrotate
       ;;
     rocky|almalinux|rhel|ol|fedora|amzn)
-      install_missing_packages ca-certificates curl gnupg2 audit policycoreutils-python-utils cronie python3 dnf-plugins-core util-linux logrotate
+      install_missing_packages ca-certificates curl gnupg2 audit cronie python3 util-linux logrotate
+      if [[ "$OS_ID" == rocky || "$OS_ID" == almalinux || "$OS_ID" == ol ]]; then
+        install_missing_packages dnf-plugins-core
+      fi
       if [[ "$OS_ID" == rocky || "$OS_ID" == almalinux ]]; then
         if ! dnf repolist --enabled 2>/dev/null | grep -Eiq '^[[:space:]]*crb([[:space:]]|$)'; then
           dnf config-manager --set-enabled crb || log "WARNING: CRB could not be enabled automatically; confirm repository configuration"
         fi
       fi
-      if [[ "$OS_ID" != fedora && "$OS_ID" != amzn ]]; then
-        install_missing_packages epel-release
-      fi
+      case "$OS_ID" in
+        rocky|almalinux|rhel) install_missing_packages epel-release ;;
+        ol)
+          install_missing_packages oracle-epel-release-el9
+          dnf config-manager --set-enabled ol9_developer_EPEL
+          ;;
+      esac
       install_missing_packages clamav clamav-update yara
       ;;
     opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles|opensuse)
-      install_missing_packages ca-certificates curl gnupg audit auditd cronie python3 util-linux logrotate clamav yara
+      install_missing_packages ca-certificates curl gnupg audit cronie python3 util-linux logrotate clamav yara
       ;;
     arch|manjaro|endeavouros)
-      install_missing_packages ca-certificates curl gnupg cronie audit clamav yara python util-linux logrotate
+      die "Arch-based distributions are not yet supported for end-to-end deployment; no vetted Wazuh Agent package source is configured."
       ;;
   esac
 
