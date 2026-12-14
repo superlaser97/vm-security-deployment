@@ -51,6 +51,18 @@ with tempfile.TemporaryDirectory(prefix="wazuh-rule-validation-") as temporary:
     assert passed.returncode == 0, passed.stdout + passed.stderr
     # Only the repository's explicit overwrite of the shipped 40101 rule is allowed.
     login_override = ROOT / "wazuh-manager" / "linux_security_authentication_overrides.xml"
+    # The built-in if_group must be inherited, not repeated in an overwrite.
+    import xml.etree.ElementTree as ET
+    override_root = ET.parse(login_override).getroot()
+    override_rule = override_root.find("rule")
+    assert override_rule is not None
+    assert override_rule.attrib.get("id") == "40101"
+    assert override_rule.attrib.get("level") == "5"
+    assert override_rule.attrib.get("overwrite") == "yes"
+    assert override_rule.find("if_group") is None
+    override_user = override_rule.findtext("user", "")
+    assert "^user$" in override_user
+    assert "$SYS_USERS" not in override_user
     passed_override = subprocess.run(
         [sys.executable, str(VALIDATOR), str(manager), str(valid), str(login_override)],
         text=True,
