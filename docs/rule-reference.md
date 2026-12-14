@@ -59,7 +59,17 @@ The endpoint scanner reads the YARA rule metadata field `severity` (or `risk`). 
 
 The Windows implementation collects the `Microsoft-Windows-Windows Defender/Operational` event channel. Wazuh's built-in Windows Defender rules are defined in the 62100–62599 range in `0600-win-wdefender_rules.xml`. These IDs belong to the Wazuh ruleset, not to this project. The Windows Agent configuration and deployment instructions are in [windows/README.md](../windows/README.md).
 
-The Telegram malware monitor considers Defender detection rules `62113` and `62123` only when `data.win.system.message` identifies a malware family (for example, `Name: Virus` or `Category: Trojan`). This is intentional: the built-in Defender detection rule can report malware or potentially unwanted software. A PUA-only event, such as an application identified as `PUA:`, is not treated as a confirmed malware alert. Microsoft distinguishes PUAs from malware in its [classification guidance](https://learn.microsoft.com/en-us/defender-xdr/criteria).
+The Telegram malware monitor considers these Defender built-in rules:
+
+| Wazuh rule ID | Windows Event ID | Meaning |
+|---:|---:|---|
+| `62113` | `1006` | The antimalware engine found malware or potentially unwanted software. |
+| `62123` | `1116` | Microsoft Defender detected malware or potentially unwanted software. |
+| `62124` | `1117` | Microsoft Defender took an action in response to a detection, such as cleaning or quarantining. |
+
+These events must also pass a text-based family allowlist. The `data.win.system.message` field must contain one of `Virus`, `Trojan`, `Worm`, `Backdoor`, `Ransomware`, `Rootkit`, `Spyware`, `Exploit` or `Botnet` after either `Name:` or `Category:`. A PUA-only message with none of these phrases does not meet the filter. The query does not perform a separate structured negative check for `Category: PUA`; see [Telegram Notifications](telegram-notifications.md) for the exact behavior and the fields actually sent.
+
+Microsoft distinguishes potentially unwanted applications from malware in its [classification guidance](https://learn.microsoft.com/en-us/defender-xdr/criteria). Wazuh documents its Defender event collection and sample alerts in the [Windows Defender logs collection guide](https://documentation.wazuh.com/current/user-manual/capabilities/malware-detection/win-defender-logs-collection.html). The corresponding built-in definitions are in [0600-win-wdefender_rules.xml](https://github.com/wazuh/wazuh/blob/master/ruleset/rules/0600-win-wdefender_rules.xml).
 
 The default Windows package does not install ClamAV, Auditd or Sysmon and does not create a second custom Defender rule set. If the built-in rules do not expose a field or detection required by the operating environment, add a narrowly scoped custom rule only after reviewing the actual event structure and testing it with `wazuh-logtest`.
 

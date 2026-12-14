@@ -43,11 +43,114 @@ The monitor no longer uses a broad `rule.level >= 12` threshold. It uses detecti
 |---|---|
 | Linux ClamAV | Rule `100500` — malware found. |
 | Linux YARA | Rules `110200` (critical) and `110201` (high). Medium/low rule `110202` is excluded. |
-| Windows Defender | Built-in rules `62113` and `62123`, only when the raw event message identifies a malware family such as Virus, Trojan, Worm, Backdoor or Ransomware. |
+| Windows Defender | Built-in rules `62113`, `62123` and `62124`, only when the raw event message contains an allowlisted malware-family phrase. These correspond to Defender Event IDs `1006`, `1116` and `1117`, respectively. |
 
-Successful logins such as rule `40101`, routine system events, scanner errors and Windows potentially unwanted applications (PUAs) do not trigger this monitor. Microsoft classifies PUAs separately from malware. See [Microsoft's malware and PUA classification](https://learn.microsoft.com/en-us/defender-xdr/criteria).
+Successful logins such as rule `40101`, routine system events, scanner errors and Defender events that do not meet the rule-ID and malware-family filters do not trigger this monitor. The Windows filter is a text-based family allowlist, not a structured negative check for `Category: PUA`; see the detailed behavior below. Microsoft classifies PUAs separately from malware. See [Microsoft's malware and PUA classification](https://learn.microsoft.com/en-us/defender-xdr/criteria).
 
 The monitor's query is managed by the installer. Rerun the Manager installer with `--telegram` to update an existing monitor to the current filter; it is updated in place when the chat/topic still matches.
+
+## Telegram message content
+
+The monitor sends one Telegram `sendMessage` text message when its trigger fires. The message contains a heading followed by up to five Wazuh alert summaries:
+
+```text
+🚨 WAZUH MALWARE DETECTION(S)
+The following malware detection(s) were recorded in the last minute:
+
+Agent: <agent.name>
+IP: <agent.ip>
+Rule: <rule.id> | Level: <rule.level>
+Description: <rule.description>
+Time: <timestamp>
+```
+
+The template maps each line to these indexed alert fields:
+
+| Telegram line | Wazuh field |
+|---|---|
+| Agent | `_source.agent.name` |
+| IP | `_source.agent.ip` |
+| Rule | `_source.rule.id` |
+| Level | `_source.rule.level` |
+| Description | `_source.rule.description` |
+| Time | `_source.timestamp` |
+
+When more than one alert matches a monitor evaluation, the common summary is repeated for each result in the same Telegram message, followed by Windows-specific fields when available. The query sorts newest first and requests at most five records. If a Telegram forum topic ID was configured, the message is sent to that topic; otherwise it is sent to the general chat.
+
+### Example from the Windows Defender EICAR event
+
+For the EICAR alert supplied during testing, the enriched template with rule `62124` enabled would render approximately as follows:
+
+```text
+🚨 WAZUH MALWARE DETECTION(S)
+The following malware detection(s) were recorded in the last minute:
+
+Agent: DESKTOP-OQE0PHH
+IP: 192.168.102.10
+Rule: 62124 | Level: 3
+Description: Windows Defender: Antimalware platform performed an action to protect you from potentially unwanted software (Unknown)
+Time: 2026-12-14T02:31:32.595+0000
+Threat: Virus:DOS/EICAR
+Category: Virus
+Severity: Severe
+Action: Clean
+Result: The operation completed successfully.
+Additional actions: No additional actions required
+Path: file:_C:\Users\user\Downloads\Unconfirmed 714909.crdownload; webfile:_C:\Users\user\Downloads\Unconfirmed 714909.crdownload|https://codeload.github.com/fire1ce/eicar-standard-antivirus-test-files/zip/refs/heads/master|pid:10212,ProcessStart:134416890853788229
+Detection time: 2026-12-14T02:31:26.615Z
+```
+
+The Windows-specific lines are rendered only when their corresponding `data.win.eventdata` values exist. Each optional value is wrapped in a Mustache section, so absent fields are omitted rather than shown as empty labels. The path is copied from the Defender event and can contain local usernames, file names, URLs or process metadata; treat the Telegram destination as security-sensitive.
+
+The message also omits the agent ID, manager name, event record ID, full raw Windows event message and other Defender metadata such as detection/remediation user and engine versions. The full event remains available in Wazuh Dashboard/Indexer for investigation.
+
+### Scheduling, event window and throttling
+
+- The query-level monitor is scheduled once per minute.
+- Each evaluation searches `wazuh-alerts-*` for timestamps in the preceding one-minute window.
+- Results are sorted newest first and limited to five records. At most five matching alert records are included in one Telegram message per evaluation.
+- The trigger fires when the query returns at least one record.
+- The Telegram action has a one-minute throttle.
+- Wazuh rule level is displayed for context; it is **not** used as the notification threshold. A matching event can be sent at a low Wazuh level, including Defender rule `62124` at level 3.
+
+The schedule and query window are operational settings, not a guarantee of delivery at an exact second. Delivery also depends on the OpenSearch Alerting/Notifications plugins and Telegram API being available.
+
+### Windows Defender family filter
+
+A Windows event must pass both the Defender rule-ID allowlist and an additional condition on `data.win.system.message`. The message must contain at least one of these phrases as `Name: <family>` or `Category: <family>`:
+
+- `Virus`
+- `Trojan`
+- `Worm`
+- `Backdoor`
+- `Ransomware`
+- `Rootkit`
+- `Spyware`
+- `Exploit`
+- `Botnet`
+
+A PUA-only event whose message contains none of these family phrases is excluded. The query does not separately require `Category` to be something other than `PUA`; an event that contains an allowlisted family phrase in `Name` or `Category` can still match even if another part of the message mentions PUA.
+
+### Windows Defender enrichment fields
+
+For Windows Defender records, the template conditionally adds these fields from `_source.data.win.eventdata`:
+
+| Telegram label | Wazuh field | Purpose |
+|---|---|---|
+| Threat | `threatName` | Defender threat or detection name, for example `Virus:DOS/EICAR`. |
+| Category | `categoryName` | Defender detection category, for example `Virus`. |
+| Severity | `severityName` | Defender severity label, for example `Severe`. |
+| Action | `actionName` | Remediation action taken, for example `Clean` or `Quarantine`. |
+| Result | `errorDescription` | Result text returned by Defender. |
+| Additional actions | `additionalActionsString` | Whether Defender requires further action. |
+| Path | `path` | Detected file/path context and, where provided, origin URL or process metadata. |
+| Detection time | `detectionTime` | Defender's event detection timestamp. |
+
+These lines are inside a conditional `data.win.eventdata` section. Linux ClamAV and YARA alerts do not have this Windows event object, so they retain the common summary fields without empty Windows-specific labels.
+
+The template does not send every indexed field. For example, it omits `detectionUser`, `remediationUser`, Defender engine/version fields, event record ID, manager name and the full raw event message. Add other fields only through an explicit template change and validate their availability against real indexed event samples.
+
+**Message-size consideration:** Telegram limits text-message length. The file path is the most variable field and can be lengthy; multiple Windows events in one evaluation may produce a large combined message. Keep this in mind when reviewing the five-record query limit and avoid adding the entire raw event JSON.
 
 ## Security and operational notes
 

@@ -20,7 +20,9 @@ MONITOR_NAME = "VM Security Telegram Critical Alerts"
 # Telegram notifications are deliberately allowlisted by detection type, not
 # by Wazuh severity alone. A high rule level can also describe routine events.
 LINUX_MALWARE_RULE_IDS = ("100500", "110200", "110201")
-WINDOWS_DEFENDER_DETECTION_RULE_IDS = ("62113", "62123")
+# 62124 is Defender Event ID 1117: remediation/action taken after detection.
+# Keep it behind the same malware-family message filter to exclude PUA-only events.
+WINDOWS_DEFENDER_DETECTION_RULE_IDS = ("62113", "62123", "62124")
 WINDOWS_DEFENDER_MALWARE_FAMILIES = (
     "Virus",
     "Trojan",
@@ -139,7 +141,18 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
         "IP: {{_source.agent.ip}}\n"
         "Rule: {{_source.rule.id}} | Level: {{_source.rule.level}}\n"
         "Description: {{_source.rule.description}}\n"
-        "Time: {{_source.timestamp}}\n\n"
+        "Time: {{_source.timestamp}}\n"
+        "{{#_source.data.win.eventdata}}"
+        "{{#threatName}}Threat: {{threatName}}\n{{/threatName}}"
+        "{{#categoryName}}Category: {{categoryName}}\n{{/categoryName}}"
+        "{{#severityName}}Severity: {{severityName}}\n{{/severityName}}"
+        "{{#actionName}}Action: {{actionName}}\n{{/actionName}}"
+        "{{#errorDescription}}Result: {{errorDescription}}\n{{/errorDescription}}"
+        "{{#additionalActionsString}}Additional actions: {{additionalActionsString}}\n{{/additionalActionsString}}"
+        "{{#path}}Path: {{path}}\n{{/path}}"
+        "{{#detectionTime}}Detection time: {{detectionTime}}\n{{/detectionTime}}"
+        "{{/_source.data.win.eventdata}}"
+        "\n"
         "{{/ctx.results.0.hits.hits}}"
     )
     telegram_payload: dict[str, Any] = {
