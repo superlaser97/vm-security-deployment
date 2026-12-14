@@ -161,7 +161,7 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         self.assertNotIn("Potentially unwanted software", serialized)
         self.assertNotIn('"PUA"', serialized)
 
-    def test_monitor_uses_expected_malware_filter_for_idempotency(self) -> None:
+    def test_monitor_uses_expected_notification_filter_for_idempotency(self) -> None:
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890")
         self.assertTrue(MODULE.monitor_has_current_notification_filter(monitor))
 
