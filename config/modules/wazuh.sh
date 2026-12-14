@@ -150,8 +150,16 @@ enabled=0
 name=Wazuh repository
 baseurl=https://packages.wazuh.com/4.x/yum/
 REPO
-    elif ! zypper repos --uri | grep -Fq 'https://packages.wazuh.com/4.x/yum/'; then
-      zypper --non-interactive addrepo --refresh https://packages.wazuh.com/4.x/yum/ wazuh
+    else
+      write_file_if_changed /etc/zypp/repos.d/wazuh.repo 0644 <<'REPO'
+[wazuh]
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH
+enabled=1
+name=Wazuh repository
+baseurl=https://packages.wazuh.com/4.x/yum/
+REPO
+      zypper --non-interactive refresh wazuh
     fi
 
     if package_is_installed wazuh-agent; then
