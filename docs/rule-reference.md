@@ -81,6 +81,44 @@ Microsoft distinguishes potentially unwanted applications from malware in its [c
 
 The default Windows package does not install ClamAV, Auditd or Sysmon and does not create a second custom Defender rule set. If the built-in rules do not expose a field or detection required by the operating environment, add a narrowly scoped custom rule only after reviewing the actual event structure and testing it with `wazuh-logtest`.
 
+## Telegram Notification Coverage
+
+The Telegram monitor uses two independent inclusion paths. It notifies for **every Wazuh alert with `rule.level >= 12`**, regardless of rule ID or whether the rule is built in or supplied by this repository. It also notifies for selected detection-specific rules below level 12. The two conditions are combined with OR logic.
+
+A high-severity notification means that personnel should review the event; it does not establish that the activity is malicious. False positives and authorised administrative activity can still generate notifications. The alert should be triaged using its source event, agent context and approved change records.
+
+### Severity-based coverage
+
+All alerts at level 12 or higher are included. The rule ID does not need to be added to a notification allowlist. This includes built-in Wazuh detections such as rule `40501` (the supplied example was indexed at level 15), as well as repository rules such as `110103` (level 12), `100500` (level 12), `110201` (level 12) and `110200` (level 14).
+
+### Detection-specific coverage below level 12
+
+Selected detections below the severity threshold remain eligible:
+
+| Source | Rule ID | Additional condition |
+|---|---:|---|
+| Windows Defender | `62113`, `62123`, `62124` | `data.win.eventdata.categoryName` must exactly match an allowlisted malware category. |
+| Linux ClamAV | `100500` | Included by rule ID (also level 12). |
+| Linux YARA | `110200`, `110201` | Included by rule ID (also levels 12+). |
+
+The Defender category allowlist is `Virus`, `Trojan`, `Worm`, `Backdoor`, `Ransomware`, `Rootkit`, `Spyware`, `Exploit` and `Botnet`. A category such as `Potentially unwanted software` does not qualify through the detection-specific path. However, any Defender event whose Wazuh rule level is 12 or higher still qualifies through the severity path.
+
+### Exclusions and interpretation
+
+Alerts below level 12 are not sent unless they match the detection-specific conditions above. Examples include the level-5 successful system-user login override (`40101`), scanner/integration errors (`100502`) and medium/low YARA metadata findings (`110202`). These exclusions apply only to the detection-specific path: if one of these rules is later configured to level 12 or higher, the severity path includes it.
+
+The notification policy is not a complete record of all endpoint activity. Alerts excluded from Telegram remain available in Wazuh Dashboard/Indexer according to normal retention and indexing configuration.
+
+### Scheduling and delivery
+
+The managed OpenSearch query-level monitor evaluates once per minute against `wazuh-alerts-*`, searches the preceding one-minute timestamp window and triggers when at least one matching alert is found. The current query requests up to 20 newest matching records per evaluation. The Telegram action is throttled for one minute. The result limit is a per-evaluation cap, not pagination: if more than 20 matching records occur in one window, excess records are not included in that message. Monitor operators should review alert volume and tune batching before relying on this mechanism for high-volume environments. Delivery also depends on OpenSearch Alerting/Notifications and Telegram availability.
+
+The Telegram message includes agent name, agent IP, rule ID, rule level, description and timestamp. Windows Defender alerts additionally include available threat, category, severity, action, result, path and detection-time fields. Avoid sending full raw event JSON or secrets to Telegram.
+
+### Validation
+
+The offline alerting tests verify the level-12 threshold, selected lower-level detection path, Defender category restriction, monitor update behaviour and notification message template. They do not prove live OpenSearch query execution or Telegram delivery. Validate those separately in a non-production test group using benign test events and confirm the resulting monitor execution and Telegram message.
+
 ## Validation
 
 For the custom Linux rules, on the Wazuh master after applying the selected profiles, run:
