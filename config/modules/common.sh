@@ -7,7 +7,7 @@ detect_os() {
   case "$OS_ID" in
     ubuntu|debian) OS_FAMILY=debian; OS_PKG_MANAGER=apt ;;
     rocky|almalinux|rhel|ol|fedora|amzn) OS_FAMILY=rhel; OS_PKG_MANAGER=dnf ;;
-    opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles) OS_FAMILY=suse; OS_PKG_MANAGER=zypper ;;
+    opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles|opensuse) OS_FAMILY=suse; OS_PKG_MANAGER=zypper ;;
     arch|manjaro|endeavouros) OS_FAMILY=arch; OS_PKG_MANAGER=pacman ;;
     *) die "Unsupported distribution: $OS_ID" ;;
   esac
@@ -15,7 +15,7 @@ detect_os() {
 
 validate_os() {
   case "$OS_ID:$OS_VERSION_ID" in
-    ubuntu:22.04*|ubuntu:24.04*|ubuntu:26.04*|debian:12*|debian:13*|rocky:9*|almalinux:9*|rhel:9*|ol:9*|fedora:44*|fedora:45*|amzn:2023*|opensuse-leap:16*|arch:*|manjaro:*|endeavouros:*) ;;
+    ubuntu:22.04*|ubuntu:24.04*|ubuntu:26.04*|debian:12*|debian:13*|rocky:9*|almalinux:9*|rhel:9*|ol:9*|fedora:44*|fedora:45*|amzn:2023*|opensuse-leap:16*|opensuse:16*|arch:*|manjaro:*|endeavouros:*) ;;
     *) die "Unsupported release: $OS_ID $OS_VERSION_ID." ;;
   esac
 }
