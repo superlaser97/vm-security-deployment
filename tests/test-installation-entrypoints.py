@@ -52,6 +52,12 @@ assert "RemoveWazuhAgent" in windows_uninstall
 assert "msiexec.exe" in windows_uninstall
 assert "Defender" in windows_uninstall
 
-assert "one command" in readme.lower()
-assert "one-command" in manager_readme.lower()
-print("PASS: one-command installation and safe uninstall entry points are present.")
+assert "manager-install.sh -o manager-install.sh\nsudo bash manager-install.sh" in readme
+assert "install.sh -o install.sh\nsudo bash install.sh --manager" in readme
+assert "manager-install.sh -o manager-install.sh" in manager_readme
+assert "sudo bash manager-install.sh --telegram" in manager_readme
+assert "install.sh -o install.sh" in linux_install
+assert "sudo bash install.sh [OPTIONS]" in linux_install
+assert "manager-install.sh -o manager-install.sh" in manager_bootstrap
+assert "sudo bash manager-install.sh [OPTIONS]" in manager_bootstrap
+print("PASS: two-step interactive installation and safe uninstall entry points are present.")
