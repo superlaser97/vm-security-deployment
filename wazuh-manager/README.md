@@ -6,7 +6,8 @@ This package provides a one-command setup for adding project-specific rules and 
 
 Run once on the Wazuh Manager master as root:
 
-    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s --
+    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh -o manager-install.sh
+    sudo bash manager-install.sh
 
 By default this:
 
@@ -21,13 +22,13 @@ In a Wazuh cluster, run this on the master only. Shared Agent configuration is s
 
 Use a different group name:
 
-    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --linux-group linux-vms --windows-group windows-vms
+    sudo bash manager-install.sh--linux-group linux-vms --windows-group windows-vms
 
 When you choose custom group names, use the same names during endpoint installation: Linux accepts --group linux-vms; Windows accepts -AgentGroup "windows-vms".
 
 Configure one platform only:
 
-    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --skip-windows
+    sudo bash manager-install.sh--skip-windows
 
 Use --skip-linux to configure the Windows group only. Use --ref to select a reviewed branch, tag or commit.
 
@@ -35,9 +36,9 @@ Use --skip-linux to configure the Windows group only. Use --ref to select a revi
 
 Add --telegram to configure Telegram delivery for critical Wazuh alerts:
 
-    curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s -- --telegram
+    sudo bash manager-install.sh--telegram
 
-The Bash setup script redirects its standard input to the controlling terminal once, then prompts for the Indexer HTTPS URL (which must match a DNS name or IP address in the Indexer server certificate SAN), Indexer API username/password, CA certificate (or system trust), Telegram bot token, chat ID and optional Telegram forum topic ID. The Indexer password and Telegram bot token are both visible while typing. The Indexer URL defaults to `https://127.0.0.1:9200`; this default is valid only when that IP address appears in the Indexer certificate SAN. It sends a test message before creating or updating anything in OpenSearch. When Python/OpenSSL reports that a trusted legacy CA lacks the CA `keyUsage` extension, the setup explains the issue and asks whether to use a one-run compatibility mode. The preferred long-term fix is a CA certificate with critical `keyUsage=keyCertSign,cRLSign`; see the [Telegram notifications guide](../docs/telegram-notifications.md).
+Because the installer is downloaded and run separately, its standard input remains connected to the terminal. The Bash setup script then prompts for the Indexer HTTPS URL (which must match a DNS name or IP address in the Indexer server certificate SAN), Indexer API username/password, CA certificate (or system trust), Telegram bot token, chat ID and optional Telegram forum topic ID. The Indexer password and Telegram bot token are both visible while typing. The Indexer URL defaults to `https://127.0.0.1:9200`; this default is valid only when that IP address appears in the Indexer certificate SAN. It sends a test message before creating or updating anything in OpenSearch. When Python/OpenSSL reports that a trusted legacy CA lacks the CA `keyUsage` extension, the setup explains the issue and asks whether to use a one-run compatibility mode. The preferred long-term fix is a CA certificate with critical `keyUsage=keyCertSign,cRLSign`; see the [Telegram notifications guide](../docs/telegram-notifications.md).
 
 The setup creates a Notifications custom-webhook channel and a one-minute query-level Alerting monitor over `wazuh-alerts-*`. The monitor uses detection-specific filters rather than a broad Wazuh rule-level threshold: ClamAV rule `100500`, high/critical YARA rules `110201`/`110200`, and Windows Defender rules `62113`/`62123`/`62124` only when the structured `data.win.eventdata.categoryName` exactly matches an allowlisted malware category. The Defender rules correspond to Event IDs `1006` (engine finding), `1116` (detection) and `1117` (response/action). The monitor excludes successful-login events, routine logs, scanner errors, medium/low YARA findings and Defender events whose structured category is not allowlisted. It displays agent name, IP, rule ID/level, rule description and timestamp. Windows Defender records additionally include available threat name, category, severity, action, result, file path and detection time; the full event JSON is not forwarded. See the [Telegram notifications guide](../docs/telegram-notifications.md) for the exact message template, filter behavior and exclusions. Rerunning the installer updates an existing managed monitor in place when its Telegram destination is unchanged.
 
