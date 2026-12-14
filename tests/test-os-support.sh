@@ -22,7 +22,7 @@ check_supported() {
   esac
   [[ "$expected_family" == "$family" && "$expected_manager" == "$manager" ]] ||
     die "$distro $version maps to $expected_family/$expected_manager, expected $family/$manager"
-  printf 'PASS: %s %s (%s/%s)\n' "$distro" "$version" "$family" "$manager"
+  printf 'PASS: %s %s (%s/%s)\\n' "$distro" "$version" "$family" "$manager"
 }
 
 check_supported ubuntu 22.04 debian apt
