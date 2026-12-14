@@ -156,6 +156,23 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         self.assertEqual(payload["message_thread_id"], 456)
         self.assertIn("{{#ctx.results.0.hits.hits}}", payload["text"])
         self.assertIn("{{_source.agent.ip}}", payload["text"])
+        self.assertIn("{{#_source.data.win.eventdata}}", payload["text"])
+        self.assertIn("{{/_source.data.win.eventdata}}", payload["text"])
+        for field in (
+            "threatName",
+            "categoryName",
+            "severityName",
+            "actionName",
+            "errorDescription",
+            "additionalActionsString",
+            "path",
+            "detectionTime",
+        ):
+            self.assertIn("{{#" + field + "}}", payload["text"])
+            self.assertIn("{{/" + field + "}}", payload["text"])
+        self.assertIn("Threat: {{threatName}}", payload["text"])
+        self.assertIn("Action: {{actionName}}", payload["text"])
+        self.assertIn("Path: {{path}}", payload["text"])
         self.assertEqual(action["destination_id"], MODULE.CHANNEL_ID)
 
     def test_monitor_can_target_general_chat_without_thread_id(self) -> None:
