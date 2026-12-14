@@ -27,31 +27,39 @@ install_base_packages() {
     ubuntu|debian)
       install_missing_packages ca-certificates curl gnupg cron auditd audispd-plugins clamav clamav-freshclam yara python3 util-linux logrotate
       ;;
-    rocky|almalinux|rhel|ol|fedora|amzn)
+    rocky|rhel|fedora)
       install_missing_packages ca-certificates curl gnupg2 audit cronie python3 util-linux logrotate
-      if [[ "$OS_ID" == rocky || "$OS_ID" == almalinux || "$OS_ID" == ol ]]; then
+      if [[ "$OS_ID" == rocky || "$OS_ID" == rhel ]]; then
         install_missing_packages dnf-plugins-core
       fi
-      if [[ "$OS_ID" == rocky || "$OS_ID" == almalinux ]]; then
+      if [[ "$OS_ID" == rocky ]]; then
         if ! dnf repolist --enabled 2>/dev/null | grep -Eiq '^[[:space:]]*crb([[:space:]]|$)'; then
           dnf config-manager --set-enabled crb || log "WARNING: CRB could not be enabled automatically; confirm repository configuration"
         fi
       fi
       case "$OS_ID" in
-        rocky|almalinux|rhel) install_missing_packages epel-release ;;
-        ol)
-          install_missing_packages oracle-epel-release-el9
-          dnf config-manager --set-enabled ol9_developer_EPEL
+        rocky)
+          install_missing_packages epel-release
+          ;;
+        rhel)
+          install_missing_packages epel-release
+          if command -v subscription-manager >/dev/null 2>&1; then
+            local rhel_arch
+            rhel_arch="$(uname -m)"
+            subscription-manager repos --enable "codeready-builder-for-rhel-9-${rhel_arch}-rpms" ||
+              log "WARNING: Could not enable CodeReady Builder; verify subscription and repository entitlement."
+          else
+            log "WARNING: subscription-manager is unavailable; enable CodeReady Builder before installing EPEL packages."
+          fi
           ;;
       esac
-      install_missing_packages clamav clamav-update yara
+      if [[ "$OS_ID" == fedora ]]; then
+        install_missing_packages clamav clamav-freshclam yara
+      else
+        install_missing_packages clamav clamd clamav-update yara
+      fi
       ;;
-    opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles|opensuse)
-      install_missing_packages ca-certificates curl gnupg audit cronie python3 util-linux logrotate clamav yara
-      ;;
-    arch|manjaro|endeavouros)
-      die "Arch-based distributions are not yet supported for end-to-end deployment; no vetted Wazuh Agent package source is configured."
-      ;;
+
   esac
 
   command -v auditctl >/dev/null 2>&1 || die "auditctl not found"
