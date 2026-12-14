@@ -104,7 +104,7 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         self.assertEqual(detection_filter, MODULE.build_malware_detection_filter())
 
         serialized = json.dumps(detection_filter)
-        for rule_id in ("100500", "110200", "110201", "62113", "62123"):
+        for rule_id in ("100500", "110200", "110201", "62113", "62123", "62124"):
             self.assertIn(rule_id, serialized)
         self.assertNotIn("100501", serialized)  # base YARA rule is not high/critical
         self.assertNotIn("110202", serialized)  # medium/low YARA metadata
@@ -120,12 +120,12 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         )["text"]
         self.assertIn("WAZUH MALWARE DETECTION(S)", message)
 
-    def test_windows_defender_filter_requires_a_malware_family_not_just_rule_62123(self) -> None:
+    def test_windows_defender_rules_require_a_malware_family_phrase(self) -> None:
         detection_filter = MODULE.build_malware_detection_filter()
         windows_filter = detection_filter["bool"]["should"][1]
         self.assertEqual(
             windows_filter["bool"]["filter"][0]["terms"]["rule.id"],
-            ["62113", "62123"],
+            ["62113", "62123", "62124"],
         )
         message_filter = windows_filter["bool"]["filter"][1]["bool"]
         self.assertEqual(message_filter["minimum_should_match"], 1)
