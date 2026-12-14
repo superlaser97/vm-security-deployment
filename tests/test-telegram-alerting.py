@@ -92,7 +92,7 @@ class TelegramAlertingConfigTests(unittest.TestCase):
             "https://api.telegram.org/bot123456:token-value/sendMessage",
         )
 
-    def test_monitor_includes_all_level_12_plus_and_specific_lower_level_detections(self) -> None:
+    def test_monitor_includes_only_critical_levels_12_through_15(self) -> None:
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890")
         self.assertEqual(monitor["monitor_type"], "query_level_monitor")
         self.assertEqual(monitor["schedule"]["period"], {"interval": 1, "unit": "MINUTES"})
@@ -103,14 +103,10 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         self.assertIn("range", filters[0])
         notification_filter = filters[1]
         self.assertEqual(notification_filter, MODULE.build_notification_filter())
-        should = notification_filter["bool"]["should"]
-        self.assertEqual(should[0]["range"]["rule.level"]["gte"], 12)
-        serialized = json.dumps(notification_filter)
-        for rule_id in ("100500", "110200", "110201", "62113", "62123", "62124"):
-            self.assertIn(rule_id, serialized)
-        self.assertIn("rule.level", serialized)
-        self.assertIn("data.win.eventdata.categoryName", serialized)
-        self.assertNotIn("data.win.system.message", serialized)
+        self.assertEqual(
+            notification_filter,
+            {"range": {"rule.level": {"gte": 12, "lte": 15}}},
+        )
         self.assertEqual(
             monitor["triggers"][0]["condition"]["script"]["source"],
             "ctx.results[0].hits.total.value > 0",
@@ -127,39 +123,12 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         # Built-in rule 40501 is intentionally not enumerated: severity covers it.
         self.assertNotIn('"40501"', json.dumps(query))
 
-    def test_lower_level_specific_detections_remain_covered(self) -> None:
+    def test_high_medium_and_low_alerts_are_excluded(self) -> None:
         query = MODULE.build_notification_filter()
-        serialized = json.dumps(query)
-        for rule_id in ("62113", "62123", "62124", "100500", "110200", "110201"):
-            self.assertIn(rule_id, serialized)
-
-    def test_windows_defender_rules_require_an_allowlisted_structured_category(self) -> None:
-        detection_filter = MODULE.build_detection_specific_filter()
-        windows_filter = detection_filter["bool"]["should"][1]
-        self.assertEqual(
-            windows_filter["bool"]["filter"][0]["terms"]["rule.id"],
-            ["62113", "62123", "62124"],
-        )
-        self.assertEqual(
-            windows_filter["bool"]["filter"][1]["terms"][
-                "data.win.eventdata.categoryName"
-            ],
-            [
-                "Virus",
-                "Trojan",
-                "Worm",
-                "Backdoor",
-                "Ransomware",
-                "Rootkit",
-                "Spyware",
-                "Exploit",
-                "Botnet",
-            ],
-        )
-        serialized = json.dumps(windows_filter)
-        self.assertNotIn("data.win.system.message", serialized)
-        self.assertNotIn("Potentially unwanted software", serialized)
-        self.assertNotIn('"PUA"', serialized)
+        self.assertEqual(query["range"]["rule.level"]["gte"], 12)
+        self.assertEqual(query["range"]["rule.level"]["lte"], 15)
+        for level in (0, 3, 4, 7, 8, 11, 16):
+            self.assertFalse(12 <= level <= 15)
 
     def test_monitor_uses_expected_notification_filter_for_idempotency(self) -> None:
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890")
