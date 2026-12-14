@@ -1,6 +1,6 @@
 # Wazuh Manager Setup
 
-This package provides a one-command setup for adding project-specific rules and endpoint groups to an existing Wazuh Manager. It does not install Wazuh Manager, Indexer, Dashboard or a load balancer.
+This package provides a two-step setup for adding project-specific rules and endpoint groups to an existing Wazuh Manager. It does not install Wazuh Manager, Indexer, Dashboard or a load balancer.
 
 ## Recommended setup
 
@@ -22,13 +22,13 @@ In a Wazuh cluster, run this on the master only. Shared Agent configuration is s
 
 Use a different group name:
 
-    sudo bash manager-install.sh--linux-group linux-vms --windows-group windows-vms
+    sudo bash manager-install.sh --linux-group linux-vms --windows-group windows-vms
 
 When you choose custom group names, use the same names during endpoint installation: Linux accepts --group linux-vms; Windows accepts -AgentGroup "windows-vms".
 
 Configure one platform only:
 
-    sudo bash manager-install.sh--skip-windows
+    sudo bash manager-install.sh --skip-windows
 
 Use --skip-linux to configure the Windows group only. Use --ref to select a reviewed branch, tag or commit.
 
@@ -36,7 +36,7 @@ Use --skip-linux to configure the Windows group only. Use --ref to select a revi
 
 Add --telegram to configure Telegram delivery for critical Wazuh alerts:
 
-    sudo bash manager-install.sh--telegram
+    sudo bash manager-install.sh --telegram
 
 Because the installer is downloaded and run separately, its standard input remains connected to the terminal. The Bash setup script then prompts for the Indexer HTTPS URL (which must match a DNS name or IP address in the Indexer server certificate SAN), Indexer API username/password, CA certificate (or system trust), Telegram bot token, chat ID and optional Telegram forum topic ID. The Indexer password and Telegram bot token are both visible while typing. The Indexer URL defaults to `https://127.0.0.1:9200`; this default is valid only when that IP address appears in the Indexer certificate SAN. It sends a test message before creating or updating anything in OpenSearch. When Python/OpenSSL reports that a trusted legacy CA lacks the CA `keyUsage` extension, the setup explains the issue and asks whether to use a one-run compatibility mode. The preferred long-term fix is a CA certificate with critical `keyUsage=keyCertSign,cRLSign`; see the [Telegram notifications guide](../docs/telegram-notifications.md).
 
