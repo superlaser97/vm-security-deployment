@@ -83,7 +83,7 @@ install_wazuh_agent() {
   local package_present=false package_changed=false repo_changed=false current_version=""
   log "Checking official Wazuh package repository and Agent installation"
 
-  if [[ "$OS_FAMILY" == debian ]]; then
+  if [[ "$OS_PKG_MANAGER" == apt ]]; then
     local key_file="/usr/share/keyrings/wazuh.gpg"
     if [[ ! -s "$key_file" ]]; then
       local key_tmp ascii_tmp
@@ -130,7 +130,7 @@ REPO
       log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
       if ! apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark hold wazuh-agent >/dev/null; fi
     fi
-  else
+  elif [[ "$OS_PKG_MANAGER" == dnf ]]; then
     local rpm_key="/etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH"
     install -d -m 0755 /etc/pki/rpm-gpg
     if [[ ! -s "$rpm_key" ]]; then
@@ -169,6 +169,14 @@ REPO
     else
       log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
     fi
+  else
+    local downloaded_rpm="$WORK_TMP_DIR/wazuh-agent.rpm"
+    local rpm_arch="$(uname -m)"
+    local rpm_file="wazuh-agent"
+    curl -fsSL "https://packages.wazuh.com/4.x/yum/wazuh-agent-4.14.11-1.$rpm_arch.rpm" -o "$downloaded_rpm" || die "Could not download the Wazuh Agent RPM for architecture $rpm_arch."
+    rpm --import https://packages.wazuh.com/key/GPG-KEY-WAZUH
+    rpm -Uvh "$downloaded_rpm"
+    package_changed=true
   fi
 
   if [[ "$package_present" == true && -s /var/ossec/etc/client.keys ]]; then
