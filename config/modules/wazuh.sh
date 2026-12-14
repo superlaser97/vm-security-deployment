@@ -139,8 +139,8 @@ REPO
       curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH -o "$key_tmp"
       chmod 0644 "$key_tmp"
       mv -f "$key_tmp" "$rpm_key"
-      rpm --import "$rpm_key"
     fi
+    rpm --import "$rpm_key"
     if [[ "$OS_PKG_MANAGER" == dnf ]]; then
       write_file_if_changed /etc/yum.repos.d/wazuh.repo 0644 <<'REPO'
 [wazuh]
