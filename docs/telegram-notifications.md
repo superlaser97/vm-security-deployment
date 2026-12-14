@@ -79,7 +79,7 @@ When more than one alert matches a monitor evaluation, the five-line record is r
 
 ### Example from the Windows Defender EICAR event
 
-For the EICAR alert supplied during testing, the existing template with rule `62124` enabled would render approximately as follows:
+For the EICAR alert supplied during testing, the enriched template with rule `62124` enabled would render approximately as follows:
 
 ```text
 🚨 WAZUH MALWARE DETECTION(S)
@@ -90,11 +90,19 @@ IP: 192.168.102.10
 Rule: 62124 | Level: 3
 Description: Windows Defender: Antimalware platform performed an action to protect you from potentially unwanted software (Unknown)
 Time: 2026-12-14T02:31:32.595+0000
+Threat: Virus:DOS/EICAR
+Category: Virus
+Severity: Severe
+Action: Clean
+Result: The operation completed successfully.
+Additional actions: No additional actions required
+Path: file:_C:\Users\user\Downloads\Unconfirmed 714909.crdownload; webfile:_C:\Users\user\Downloads\Unconfirmed 714909.crdownload|https://codeload.github.com/fire1ce/eicar-standard-antivirus-test-files/zip/refs/heads/master|pid:10212,ProcessStart:134416890853788229
+Detection time: 2026-12-14T02:31:26.615Z
 ```
 
-**Important limitation:** the current Telegram message does not include the actual threat name (`Virus:DOS/EICAR`), category (`Virus`), severity name (`Severe`), file path or Defender action (`Clean`). Those values exist in the indexed event under `data.win.eventdata` and `data.win.system.message`, but the current Mustache message template does not reference them. The Wazuh rule description can therefore be generic (for example, it can end in `(Unknown)` when the process name is unknown).
+The Windows-specific lines are rendered only when their corresponding `data.win.eventdata` values exist. Each optional value is wrapped in a Mustache section, so absent fields are omitted rather than shown as empty labels. The path is copied from the Defender event and can contain local usernames, file names, URLs or process metadata; treat the Telegram destination as security-sensitive.
 
-The message also omits the agent ID, manager name, event record ID, full raw Windows event message and other indexed fields. The full event remains available in Wazuh Dashboard/Indexer for investigation.
+The message also omits the agent ID, manager name, event record ID and full raw Windows event message. The full event remains available in Wazuh Dashboard/Indexer for investigation.
 
 ### Scheduling, event window and throttling
 
@@ -123,18 +131,26 @@ A Windows event must pass both the Defender rule-ID allowlist and an additional 
 
 A PUA-only event whose message contains none of these family phrases is excluded. The query does not separately require `Category` to be something other than `PUA`; an event that contains an allowlisted family phrase in `Name` or `Category` can still match even if another part of the message mentions PUA.
 
-### What the current message does not send
+### Windows Defender enrichment fields
 
-The Telegram template currently includes only the five alert values listed above (agent name, agent IP, rule ID, rule level, rule description and timestamp). It does not forward the raw Wazuh JSON or the full Windows Defender eventdata. Potential fields for a future enrichment change include:
+For Windows Defender records, the template conditionally adds these fields from `_source.data.win.eventdata`:
 
-- `data.win.eventdata.threatName`
-- `data.win.eventdata.categoryName`
-- `data.win.eventdata.severityName`
-- `data.win.eventdata.actionName`
-- `data.win.eventdata.path`
-- `data.win.eventdata.errorDescription`
+| Telegram label | Wazuh field | Purpose |
+|---|---|---|
+| Threat | `threatName` | Defender threat or detection name, for example `Virus:DOS/EICAR`. |
+| Category | `categoryName` | Defender detection category, for example `Virus`. |
+| Severity | `severityName` | Defender severity label, for example `Severe`. |
+| Action | `actionName` | Remediation action taken, for example `Clean` or `Quarantine`. |
+| Result | `errorDescription` | Result text returned by Defender. |
+| Additional actions | `additionalActionsString` | Whether Defender requires further action. |
+| Path | `path` | Detected file/path context and, where provided, origin URL or process metadata. |
+| Detection time | `detectionTime` | Defender's event detection timestamp. |
 
-These fields are **not currently sent**. Any expansion of the Telegram message should be an explicit template change and should handle missing fields across Windows and Linux event types.
+These lines are inside a conditional `data.win.eventdata` section. Linux ClamAV and YARA alerts do not have this Windows event object, so they retain the common summary fields without empty Windows-specific labels.
+
+The template does not send every indexed field. For example, it omits `detectionUser`, `remediationUser`, Defender engine/version fields, event record ID, manager name and the full raw event message. Add other fields only through an explicit template change and validate their availability against real indexed event samples.
+
+**Message-size consideration:** Telegram limits text-message length. The file path is the most variable field and can be lengthy; multiple Windows events in one evaluation may produce a large combined message. Keep this in mind when reviewing the five-record query limit and avoid adding the entire raw event JSON.
 
 ## Security and operational notes
 
