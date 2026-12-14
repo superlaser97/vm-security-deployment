@@ -39,8 +39,8 @@ install_base_packages() {
       fi
       install_missing_packages clamav clamav-update yara
       ;;
-    opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles)
-      install_missing_packages ca-certificates curl gnupg audit auditd cron python3 util-linux logrotate clamav yara
+    opensuse-leap|opensuse-tumbleweed|opensuse-microos|sles|opensuse)
+      install_missing_packages ca-certificates curl gnupg audit auditd cronie python3 util-linux logrotate clamav yara
       ;;
     arch|manjaro|endeavouros)
       install_missing_packages ca-certificates curl gnupg cronie audit clamav yara python util-linux logrotate
