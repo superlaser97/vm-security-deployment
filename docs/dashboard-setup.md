@@ -1,9 +1,10 @@
 # Dashboard Guide
 
-This guide covers two optional OpenSearch Dashboards packages:
+This guide covers three optional OpenSearch Dashboards packages:
 
 - **Wazuh Alert Overview** — a platform-wide view of indexed Wazuh alerts from Linux, Windows and other monitored endpoints.
 - **Linux VM Security** — project-specific Linux malware, Auditd, scanner and endpoint investigation views.
+- **Windows VM Security** — Windows-group alert trends, severity, affected endpoints and Microsoft Defender event details.
 
 Neither dashboard is required for endpoint installation.
 
@@ -108,13 +109,111 @@ Check `rule.description` in the returned alert document. The dashboard displays 
 
 Confirm that the click action creates a filter for `rule.level`, and that the dashboard panels are using the same `wazuh-alerts-*` index pattern. Clear existing filters and try again.
 
+## Windows VM Security dashboard (Windows alerts)
+
+The **Windows VM Security** dashboard is a dedicated view of indexed Windows-group alerts. It uses the existing `wazuh-alerts-*` index pattern and filters the main dashboard on `rule.groups: windows`. This includes Wazuh's built-in Windows Defender detections, which also carry the `windows_defender` group.
+
+It contains eight saved objects: one dashboard, five visualizations and two saved searches.
+
+| Dashboard item | What it shows |
+|---|---|
+| Total alerts | Total Windows-group alert documents in the selected time range. |
+| Alerts by severity | Alert counts grouped by `rule.level`. |
+| Top affected endpoints | Alert counts grouped by `agent.name`. |
+| Alert trend | Windows-group alerts over time. |
+| Defender alerts by event ID | Windows Defender alert counts grouped by `data.win.system.eventID`. |
+| Recent Windows alerts | Timestamp, level, reporting IP, agent, rule ID, description and event ID. |
+| Defender event details | Defender rule and agent information, event ID, provider, channel and event message. |
+
+The dashboard starts with the last 24 hours. All panels use the dashboard time range. The Defender event-ID visualization and Defender detail table are further restricted to `rule.groups: windows_defender`.
+
+**Scope:** the main Windows dashboard query relies on the Wazuh rule group `windows`. It displays Windows alerts whose matched rule carries that group; custom Windows rules that use different groups will not appear until the query is expanded to include those groups.
+
+### Before importing
+
+Confirm that Windows endpoint alerts are arriving in `wazuh-alerts-*`. In OpenSearch Dashboards → Dev Tools, check the event ID mapping:
+
+```text
+GET wazuh-alerts-*/_mapping/field/data.win.system.eventID
+```
+
+Then query for recent Windows-group alerts:
+
+```json
+GET wazuh-alerts-*/_search
+{
+  "size": 5,
+  "query": {
+    "term": {
+      "rule.groups": "windows"
+    }
+  },
+  "sort": [
+    { "timestamp": { "order": "desc" } }
+  ],
+  "_source": [
+    "timestamp",
+    "rule.level",
+    "agent.ip",
+    "agent.name",
+    "rule.id",
+    "rule.description",
+    "data.win.system.eventID",
+    "data.win.system.providerName"
+  ]
+}
+```
+
+Verify that the query returns recent Windows alerts. To confirm Defender specifically, change the group value to `windows_defender`.
+
+### Import Windows VM Security
+
+1. Download [windows-vm-security-dashboard.ndjson](https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/wazuh-dashboard/windows-vm-security-dashboard.ndjson).
+2. Sign in to OpenSearch Dashboards.
+3. Open **Management → Dashboards Management → Saved objects**.
+4. Select **Import** and choose `windows-vm-security-dashboard.ndjson`.
+5. Review the import summary and complete the import. The package contains eight saved objects.
+6. Open **☰ → Explore → Dashboards**, then select **Windows VM Security**.
+
+The package uses its own saved-object IDs and does not overwrite the Linux VM Security or Wazuh Alert Overview dashboards. When importing an updated Windows package later, overwrite only the matching Windows VM Security objects.
+
+### Use and verify the dashboard
+
+- Set the time picker to the period you want to review. The default is **Last 24 hours**.
+- Confirm the severity chart and alert trend show Windows-group alerts.
+- Confirm the affected-endpoint chart lists Windows agents.
+- Confirm the Defender chart groups Defender alerts by Windows Event ID.
+- Confirm the recent-alert table shows the reporting endpoint IP, alert level and description.
+- Change the time range and confirm all panels update.
+
+### Windows dashboard troubleshooting
+
+**No Windows alerts appear**
+
+- Widen the time range.
+- In Discover, query `rule.groups: windows` against `wazuh-alerts-*`.
+- Confirm that the Windows Agent is connected and that the Defender Operational event channel or other Windows event sources are being collected.
+- Check the matched rule's `rule.groups`. Alerts without the `windows` group are outside this dashboard's default filter.
+
+**Defender event IDs do not appear**
+
+- Confirm that a Defender alert exists with `rule.groups: windows_defender`.
+- Check that `data.win.system.eventID` is present in the alert document and mapped in the index pattern.
+- Confirm that the event is within the selected time range.
+
+**A table field is blank**
+
+Check the corresponding field in the raw Wazuh alert document. Some columns, such as the Windows Event ID and event message, are only populated for Windows Event Channel records.
+
+The package is built for the OpenSearch Dashboards 2.19.7 legacy visualization format used by this repository. Test imports on a non-production Dashboard before using a different product version.
+
 ## Linux VM Security dashboard
 
 
 
 ## What is included?
 
-The **Linux VM Security** dashboard contains ten charts and two investigation tables:
+The **Linux VM Security** dashboard contains ten visualizations and two investigation tables:
 
 | Dashboard item | What it shows |
 |---|---|
@@ -142,6 +241,9 @@ On a new Dashboard installation, open the Wazuh application once before importin
 
 Both packages contain the dashboard, ten visualizations and six saved searches (17 saved objects). The `dashboard-only` filename is retained for compatibility; the current file also includes the saved searches. The import only creates or updates this project's saved objects. It does not change Wazuh's built-in dashboards, user roles or indexer data.
 
+The **Malware detections by rule** chart groups malware detections by `rule.id`. It uses this standard mapped Wazuh field instead of the optional `data.scanner` field, avoiding a missing index-pattern-field error when no scanner event has populated that mapping.
+
+If an older imported dashboard shows `Could not locate that index-pattern-field (id: data.scanner)`, re-import the updated Linux package and choose **Overwrite**. The updated visualization no longer depends on `data.scanner`.
 ## Investigating malware detections
 
 The malware-investigation table shows the information emitted by the Linux scanner:
