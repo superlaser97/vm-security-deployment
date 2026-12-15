@@ -183,7 +183,7 @@ REPO
     install -d -m 0750 "$ownership_dir"
     touch "$ownership_dir/installed-packages"
     chmod 0600 "$ownership_dir/installed-packages"
-    grep -Fxq wazuh-agent "$ownership_dir/installed-packages" || printf '%s\\n' wazuh-agent >> "$ownership_dir/installed-packages"
+    grep -Fxq wazuh-agent "$ownership_dir/installed-packages" || printf '%s\n' wazuh-agent >> "$ownership_dir/installed-packages"
   fi
 
   configure_agent_manager_address
