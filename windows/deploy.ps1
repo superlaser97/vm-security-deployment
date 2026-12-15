@@ -168,7 +168,6 @@ Write-Log "Starting deployment on $($os.Caption), version $($os.Version)."
 Resolve-Manager
 if ($AgentGroup -notmatch '^[A-Za-z0-9_.-]{1,128}$' -or $AgentGroup -in @(".", "..")) { throw "Invalid Wazuh Agent group name." }
 if ($AgentName -notmatch '^[A-Za-z0-9_.-]{1,128}$') { throw "Invalid Wazuh Agent name." }
-if ($WazuhAgentVersion -notmatch '^\d+\.\d+\.\d+-\d+$') { throw "Wazuh Agent version must use form 4.x.y-z." }
 Initialize-Defender
 Install-WazuhAgent
 Write-Log "Deployment completed. Copy wazuh-manager/windows/agent.conf to /var/ossec/etc/shared/$AgentGroup/agent.conf on the Manager."
