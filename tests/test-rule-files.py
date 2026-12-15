@@ -61,6 +61,24 @@ for rule_id, expected_event_type in json_rule_parents.items():
     if event_type is None or event_type.attrib.get("name") != "event_type" or (event_type.text or "").strip() != expected_event_type:
         raise SystemExit(f"JSON rule {rule_id} has an unexpected event_type condition")
 
+# Keep the deployed severity profile aligned with the SOC classification.
+expected_levels = {
+    "100500": 15, "100501": 15, "100502": 11,
+    "100510": 4, "100511": 7, "100512": 4, "100513": 7, "100599": 1,
+    "110100": 6, "110101": 6, "110102": 5, "110103": 7, "110104": 7,
+    "110105": 5, "110106": 6, "110110": 6, "110111": 7, "110112": 4,
+    "110113": 5, "110114": 6, "110115": 7,
+}
+for rule_id, expected_level in expected_levels.items():
+    rule = rule_elements.get(rule_id)
+    if rule is None:
+        raise SystemExit(f"Missing SOC-tuned rule {rule_id}")
+    actual_level = int(rule.attrib.get("level", "-1"))
+    if actual_level != expected_level:
+        raise SystemExit(
+            f"SOC rule {rule_id} has level {actual_level}; expected {expected_level}"
+        )
+
 print(
     f"PASS: {len(XML_FILES)} Wazuh XML files parsed; "
     f"{len(rule_ids)} unique local rules and {len(rule_refs)} valid parent references."
