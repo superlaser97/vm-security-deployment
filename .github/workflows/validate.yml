@@ -31,6 +31,7 @@ jobs:
             tests/test-dashboard-objects.py \
             tests/test-installation-entrypoints.py \
             tests/test-telegram-alerting.py \
+            tests/test-unifi-integration.py \
             wazuh-manager/setup-telegram-alerts.py \
             wazuh-manager/validate-rule-ids.py
 
@@ -78,3 +79,6 @@ jobs:
 
       - name: Validate optional Telegram alerting configuration
         run: python3 tests/test-telegram-alerting.py
+
+      - name: Validate optional UniFi integration
+        run: python3 tests/test-unifi-integration.py
