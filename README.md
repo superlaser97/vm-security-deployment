@@ -6,8 +6,6 @@ Add security monitoring to Linux and Windows VMs that already report to Wazuh.
 
 **Requires:** an existing Wazuh 4.x Manager, Indexer and Dashboard. This project does not install or upgrade those services.
 
-![Deployment overview](docs/images/deployment-overview.png)
-
 ## 1. Configure the Wazuh Manager
 
 Run once on the **Manager master** as root:
