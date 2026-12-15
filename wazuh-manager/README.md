@@ -53,12 +53,12 @@ For API permissions, use an Indexer account allowed to manage Notifications chan
 - Run on the Manager master with root privileges.
 - The standard Wazuh Manager tools and a wazuh service account are present.
 
-## Configuration backup retention
+## Configuration backup retention and rollback
 
-When managed Manager rules or shared Agent configuration change, the setup creates a timestamped backup under `/var/ossec/etc/linux-security-backups`. After a successful setup, it retains the newest 10 project-named backup directories and prunes older matching directories. Backups with other names are not touched. Keep an independent backup if your change-control or audit requirements need longer retention.
+This is a project-built configuration rollback safeguard, not a native Wazuh backup facility and not a full Manager backup. When managed Manager rules or the target group's shared Agent configuration need to change, the setup copies the existing managed files into a timestamped directory under `/var/ossec/etc/linux-security-backups`. The backup can include the four project-managed custom rule files (depending on enabled profiles) and the target group's `agent.conf`; only files that already exist are copied. If the managed files already match, no backup is created and no Manager restart is needed.
 
-## Rollback
+The setup validates the candidate configuration and rule assertions. On validation, assertion or restart failure, it restores the previous managed files; files that did not previously exist are removed from the managed target locations. After setup processing, it retains the latest 10 directories matching the project's timestamp-PID naming convention. Other directory names and files are left untouched. This does not back up the Indexer, Dashboard, alert history, agent keys, vulnerability feed, queues or the operating system.
 
-Before changing the project rules or shared Agent settings, the existing managed files are backed up under /var/ossec/etc/linux-security-backups. The original Wazuh Manager installation is not replaced.
+Keep an independent off-host backup if your change-control or audit requirements need longer retention or disaster recovery. For the complete file list, retention matching rules, inspection commands and limitations, see [Backup, Recovery and Retention](../docs/backup-and-retention.md).
 
 This setup script does not remove Manager rules or groups. Remove project configuration only as part of a planned change, using the saved backup and your normal Wazuh change-control process.
