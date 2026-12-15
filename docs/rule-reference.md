@@ -94,7 +94,7 @@ The optional UniFi integration uses project-local rule IDs `119000–119099`, in
 | 119001 | 5 | Administrator accessed the UniFi console. |
 | 119002 | 7 | UniFi configuration change. |
 | 119003 | 12 | UniFi IPS threat detection. |
-| 119004 | 13 | Five or more IPS detections within five minutes. |
+| 119004 | 13 | Five or more IPS detections from the same source within five minutes. |
 | 119005 | 7 | Firewall blocked traffic. |
 | 119006 | 8 | Managed UniFi device offline. |
 | 119007 | 8 | UniFi device update failed. |
