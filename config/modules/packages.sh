@@ -23,7 +23,7 @@ install_missing_packages() {
   touch "$state_file"
   chmod 0600 "$state_file"
   for package in "${missing[@]}"; do
-    grep -Fxq "$package" "$state_file" || printf '%s\\n' "$package" >> "$state_file"
+    grep -Fxq "$package" "$state_file" || printf '%s\n' "$package" >> "$state_file"
   done
 }
 
