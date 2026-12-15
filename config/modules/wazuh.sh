@@ -107,29 +107,24 @@ REPO
       current_version="$(dpkg-query -W -f='${Version}' wazuh-agent)"
     fi
 
-    if [[ "$package_present" == false || ( -n "$WAZUH_AGENT_VERSION" && "$current_version" != "$WAZUH_AGENT_VERSION" ) ]]; then
+    if [[ "$package_present" == false || "$package_present" == true ]]; then
       apt-get update
       export WAZUH_MANAGER WAZUH_AGENT_NAME WAZUH_AGENT_GROUP
       [[ -z "${WAZUH_REGISTRATION_PASSWORD:-}" ]] || export WAZUH_REGISTRATION_PASSWORD
       if [[ "$package_present" == true ]]; then
         if apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark unhold wazuh-agent >/dev/null; fi
-        log "Changing Wazuh Agent package version from $current_version to $WAZUH_AGENT_VERSION"
-      elif [[ -z "$WAZUH_AGENT_VERSION" ]]; then
-        log "WARNING: latest available Wazuh 4.x Agent selected; confirm compatibility with Manager."
-      fi
-      if [[ -n "$WAZUH_AGENT_VERSION" ]]; then
-        DEBIAN_FRONTEND=noninteractive apt-get install -y "wazuh-agent=$WAZUH_AGENT_VERSION"
+        log "Upgrading Wazuh Agent from $current_version to the latest available 4.x package"
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade wazuh-agent
       else
+        log "Installing the latest available Wazuh Agent 4.x package"
         DEBIAN_FRONTEND=noninteractive apt-get install -y wazuh-agent
       fi
       apt-mark hold wazuh-agent >/dev/null
       package_changed=true
     elif [[ "$repo_changed" == true ]]; then
       apt-get update
-    else
-      log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
-      if ! apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark hold wazuh-agent >/dev/null; fi
     fi
+    if ! apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark hold wazuh-agent >/dev/null; fi
   elif [[ "$OS_PKG_MANAGER" == dnf ]]; then
     local rpm_key="/etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH"
     install -d -m 0755 /etc/pki/rpm-gpg
@@ -154,20 +149,19 @@ REPO
       package_present=true
       current_version="$(rpm -q --qf '%{VERSION}-%{RELEASE}' wazuh-agent)"
     fi
-    if [[ "$package_present" == false || ( -n "$WAZUH_AGENT_VERSION" && "$current_version" != "$WAZUH_AGENT_VERSION" ) ]]; then
+    if [[ "$package_present" == false || "$package_present" == true ]]; then
       export WAZUH_MANAGER WAZUH_AGENT_NAME WAZUH_AGENT_GROUP
       [[ -z "${WAZUH_REGISTRATION_PASSWORD:-}" ]] || export WAZUH_REGISTRATION_PASSWORD
       if [[ "$OS_PKG_MANAGER" == dnf ]]; then
-        if [[ -n "$WAZUH_AGENT_VERSION" ]]; then
-          dnf install -y --enablerepo=wazuh "wazuh-agent-$WAZUH_AGENT_VERSION"
+        if [[ "$package_present" == true ]]; then
+          log "Upgrading Wazuh Agent from $current_version to the latest available 4.x package"
+          dnf upgrade -y --enablerepo=wazuh wazuh-agent
         else
-          log "WARNING: latest available Wazuh 4.x Agent selected; confirm compatibility with Manager."
+          log "Installing the latest available Wazuh Agent 4.x package"
           dnf install -y --enablerepo=wazuh wazuh-agent
         fi
       fi
       package_changed=true
-    else
-      log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
     fi
   else
     die "Wazuh Agent installation is not implemented for package manager: $OS_PKG_MANAGER."
