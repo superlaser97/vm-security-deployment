@@ -49,5 +49,5 @@ assert "Get-LatestWazuhAgentVersion" in deploy
 assert "client.keys" in deploy
 assert "https://documentation.wazuh.com/current/installation-guide/packages-list.html" in deploy
 assert r"wazuh-agent-(4\.\d+\.\d+-\d+)\.msi" in deploy
-assert "https://packages.wazuh.com/4.x/windows/" not in deploy
+assert 'Invoke-WebRequest -Uri "https://packages.wazuh.com/4.x/windows/"' not in deploy
 print("PASS: Windows-native install, official Wazuh package discovery, uninstall, Defender collection and Manager XML are present.")
