@@ -38,7 +38,6 @@ The installer does not change your gateway's remote-syslog settings or host fire
 | Firewall block | 119005 | 7 | No |
 | Managed device offline | 119006 | 8 | No |
 | Device update failed | 119007 | 8 | No |
-| Administrator authentication failure (when exposed in the message) | 119008 | 8 | No |
 | Wireless client connected | 119009 | 3 | No |
 | Unclassified CEF event | 119010 | 3 | No |
 | RADIUS authentication failure | 119011 | 8 | No |
