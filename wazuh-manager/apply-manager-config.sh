@@ -117,6 +117,7 @@ if [[ "$CHANGES_REQUIRED" == false ]]; then
       fail "Manager configuration is valid, but Agent '$AGENT_ID' could not be assigned to group '$GROUP_NAME'."
   fi
   log "Manager profiles and rule assertions passed; no configuration changes were needed."
+  prune_manager_backups "$MANAGER_HOME" 10
   exit 0
 fi
 
