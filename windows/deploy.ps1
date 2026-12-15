@@ -183,6 +183,17 @@ if ($os.Caption -notmatch "Windows 10|Windows 11|Windows Server 2016|Windows Ser
   throw "Unsupported Windows edition: $($os.Caption). Supported: Windows 10/11 and Windows Server 2016 or later."
 }
 New-Item -ItemType Directory -Path $LogRoot -Force | Out-Null
+# Keep this project's deployment logs for 90 days. Only deploy-*.log files
+# created by this script are eligible; unrelated files are never removed.
+$LogRetentionCutoff = (Get-Date).AddDays(-90)
+try {
+  Get-ChildItem -LiteralPath $LogRoot -File -Filter "deploy-*.log" -ErrorAction SilentlyContinue |
+    Where-Object { $_.LastWriteTime -lt $LogRetentionCutoff } |
+    Remove-Item -Force -ErrorAction Stop
+}
+catch {
+  Write-Warning "Could not prune one or more expired VM Security deployment logs: $($_.Exception.Message)"
+}
 Write-Log "Starting deployment on $($os.Caption), version $($os.Version)."
 Resolve-Manager
 if ($AgentGroup -notmatch '^[A-Za-z0-9_.-]{1,128}$' -or $AgentGroup -in @(".", "..")) { throw "Invalid Wazuh Agent group name." }
