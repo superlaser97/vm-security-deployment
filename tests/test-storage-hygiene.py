@@ -26,8 +26,17 @@ assert "rotate 8" in scheduler and "rotate 12" in scheduler
 for setting in ('"max_log_file": "50"', '"num_logs": "10"', '"max_log_file_action": "ROTATE"'):
     assert setting in auditd, f"Missing bounded Auditd setting: {setting}"
 assert 'auditd.conf.original' in auditd
+assert 'restart_auditd_service' in auditd
+assert 'service auditd restart' in auditd
 assert 'systemctl restart auditd' in auditd
-assert 'auditd.conf.original' in uninstall and 'Restored the original Auditd configuration' in uninstall
+assert 'restart_auditd_service' in uninstall
+assert 'service auditd restart' in uninstall
+assert 'auditd.conf.original' in uninstall
+assert 'cmp -s "$original_auditd_conf" "$local_auditd_conf"' in uninstall
+assert 'backup retained at $original_auditd_conf' in uninstall
+assert 'Restored the original Auditd configuration and verified the service restart' in uninstall
+assert 'KEEP_STATE_DIR=true' in uninstall
+assert uninstall.index('if [[ -f "$STATE_DIR/auditd.conf.original" ]]') < uninstall.index('remove_tree "$STATE_DIR"')
 
 assert 'AddDays(-90)' in windows
 assert 'deploy-*.log' in windows

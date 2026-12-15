@@ -54,6 +54,24 @@ if [[ "$ASSUME_YES" != true ]]; then
   [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] || { log "Cancelled. No changes made."; exit 0; }
 fi
 
+restart_auditd_service() {
+  local os_id="" os_like=""
+  if [[ -r /etc/os-release ]]; then
+    . /etc/os-release
+    os_id="${ID:-}"
+    os_like="${ID_LIKE:-}"
+  fi
+
+  case " ${os_id} ${os_like} " in
+    *" rhel "*|*" fedora "*|*" centos "*|*" rocky "*|*" almalinux "*|*" ol "*)
+      service auditd restart
+      ;;
+    *)
+      systemctl restart auditd
+      ;;
+  esac
+}
+
 remove_file() {
   local path="$1"
   if [[ -f "$path" || -L "$path" ]]; then rm -f -- "$path"; log "Removed $path"; fi
@@ -104,20 +122,30 @@ remove_tree /opt/linux-security
 remove_tree /etc/linux-security
 
 if [[ -f "$STATE_DIR/auditd.conf.original" ]]; then
-  if cp -a "$STATE_DIR/auditd.conf.original" /etc/audit/auditd.conf; then
-    if systemctl is-active --quiet auditd; then
-      if systemctl restart auditd; then
-        log "Restored the original Auditd configuration."
+  local_auditd_conf="/etc/audit/auditd.conf"
+  original_auditd_conf="$STATE_DIR/auditd.conf.original"
+  if cp -a "$original_auditd_conf" "$local_auditd_conf"; then
+    if ! cmp -s "$original_auditd_conf" "$local_auditd_conf"; then
+      KEEP_STATE_DIR=true
+      log "WARNING: Restored Auditd config did not match its backup; backup retained at $original_auditd_conf."
+    elif systemctl is-active --quiet auditd; then
+      if restart_auditd_service; then
+        if systemctl is-active --quiet auditd && cmp -s "$original_auditd_conf" "$local_auditd_conf"; then
+          log "Restored the original Auditd configuration and verified the service restart."
+        else
+          KEEP_STATE_DIR=true
+          log "WARNING: Auditd did not remain active with the restored configuration; backup retained at $original_auditd_conf."
+        fi
       else
         KEEP_STATE_DIR=true
-        log "WARNING: Original Auditd config was restored but the service restart failed; backup retained at $STATE_DIR/auditd.conf.original."
+        log "WARNING: Original Auditd config was restored but the service restart failed; backup retained at $original_auditd_conf."
       fi
     else
-      log "Restored the original Auditd configuration; Auditd was not active."
+      log "Restored and verified the original Auditd configuration; Auditd was not active."
     fi
   else
     KEEP_STATE_DIR=true
-    log "WARNING: Could not restore the original Auditd configuration; backup retained at $STATE_DIR/auditd.conf.original."
+    log "WARNING: Could not restore the original Auditd configuration; backup retained at $original_auditd_conf."
   fi
 fi
 

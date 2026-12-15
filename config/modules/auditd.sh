@@ -1,3 +1,21 @@
+restart_auditd_service() {
+  local os_id="" os_like=""
+  if [[ -r /etc/os-release ]]; then
+    . /etc/os-release
+    os_id="${ID:-}"
+    os_like="${ID_LIKE:-}"
+  fi
+
+  case " ${os_id} ${os_like} " in
+    *" rhel "*|*" fedora "*|*" centos "*|*" rocky "*|*" almalinux "*|*" ol "*)
+      service auditd restart
+      ;;
+    *)
+      systemctl restart auditd
+      ;;
+  esac
+}
+
 configure_auditd_retention() {
   local auditd_conf="/etc/audit/auditd.conf"
   local state_dir="/var/lib/linux-security-deployment"
@@ -59,7 +77,7 @@ PY
 )"
   if [[ "$retention_result" == "changed" ]]; then
     log "Applied bounded Auditd retention (50 MiB per file, 10 rotated files); restarting Auditd to load auditd.conf."
-    systemctl restart auditd || die "Auditd could not restart after applying its retention settings."
+    restart_auditd_service || die "Auditd could not restart after applying its retention settings."
     systemctl is-active --quiet auditd || die "Auditd is not active after its retention configuration was applied."
   else
     log "Auditd retention settings are already current; restart skipped."
