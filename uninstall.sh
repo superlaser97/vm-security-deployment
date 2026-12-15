@@ -77,6 +77,11 @@ if command -v augenrules >/dev/null 2>&1 && command -v auditctl >/dev/null 2>&1;
 fi
 
 if [[ -s "$PACKAGE_STATE" ]]; then
+  # Stop the project-installed Agent cleanly before removing its package.
+  if grep -Fxq wazuh-agent "$PACKAGE_STATE"; then
+    systemctl disable --now wazuh-agent 2>/dev/null || true
+    command -v apt-mark >/dev/null 2>&1 && apt-mark unhold wazuh-agent >/dev/null 2>&1 || true
+  fi
   # The state file is generated from validated package-manager package names.
   if command -v apt-get >/dev/null 2>&1; then
     xargs -r apt-get remove -y < "$PACKAGE_STATE"
@@ -97,8 +102,6 @@ remove_file /var/log/yara/daily-scan.log
 remove_tree /opt/linux-security
 remove_tree /etc/linux-security
 
-if grep -Fxq wazuh-agent "$PACKAGE_STATE" 2>/dev/null; then
-fi
 remove_tree "$STATE_DIR"
 rmdir /etc/linux-security /opt/linux-security/bin /opt/linux-security 2>/dev/null || true
 log "Linux endpoint uninstall completed. Manager-side endpoint records and groups were not changed."
