@@ -10,7 +10,6 @@ param(
   [string]$Manager,
   [string]$AgentName = $env:COMPUTERNAME,
   [string]$AgentGroup = "windows-servers",
-  [string]$WazuhAgentVersion,
   [switch]$InstallDefenderFeature,
   [switch]$RefreshDefenderSignatures,
   [switch]$SetDailyQuickScan,
@@ -93,7 +92,7 @@ function Get-LatestWazuhAgentVersion {
 }
 function Install-WazuhAgent {
   $service = Get-Service -Name $AgentService -ErrorAction SilentlyContinue
-  if (-not $WazuhAgentVersion) { $WazuhAgentVersion = Get-LatestWazuhAgentVersion }
+  $WazuhAgentVersion = Get-LatestWazuhAgentVersion
   if ($WazuhAgentVersion -notmatch '^4\.\d+\.\d+-\d+$') { throw "Wazuh Agent version must be a Wazuh 4.x version in form 4.x.y-z." }
 
   $existing = [bool]$service
