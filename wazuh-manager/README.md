@@ -53,6 +53,10 @@ For API permissions, use an Indexer account allowed to manage Notifications chan
 - Run on the Manager master with root privileges.
 - The standard Wazuh Manager tools and a wazuh service account are present.
 
+## Configuration backup retention
+
+When managed Manager rules or shared Agent configuration change, the setup creates a timestamped backup under `/var/ossec/etc/linux-security-backups`. After a successful setup, it retains the newest 10 project-named backup directories and prunes older matching directories. Backups with other names are not touched. Keep an independent backup if your change-control or audit requirements need longer retention.
+
 ## Rollback
 
 Before changing the project rules or shared Agent settings, the existing managed files are backed up under /var/ossec/etc/linux-security-backups. The original Wazuh Manager installation is not replaced.
