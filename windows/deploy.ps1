@@ -82,12 +82,31 @@ function Resolve-Manager {
   }
 }
 function Get-LatestWazuhAgentVersion {
-  $index = Invoke-WebRequest -Uri "https://packages.wazuh.com/4.x/windows/" -UseBasicParsing
-  $matches = [regex]::Matches($index.Content, 'wazuh-agent-(4\.\d+\.\d+-\d+)\.msi')
-  $versions = @($matches | ForEach-Object {
-    [pscustomobject]@{ Raw = $_.Groups[1].Value; Sort = [version](($_.Groups[1].Value -replace '-', '.')) }
+  # The packages.wazuh.com directory index may return HTTP 403. Use Wazuh's
+  # published package list instead; it identifies the current Windows MSI.
+  $packageListUri = "https://documentation.wazuh.com/current/installation-guide/packages-list.html"
+  try {
+    $packageList = Invoke-WebRequest -Uri $packageListUri -UseBasicParsing
+  }
+  catch {
+    throw "Could not retrieve the official Wazuh package list ($packageListUri): $($_.Exception.Message)"
+  }
+
+  $versionMatches = [regex]::Matches(
+    $packageList.Content,
+    '(?i)wazuh-agent-(4\.\d+\.\d+-\d+)\.msi'
+  )
+  $versions = @($versionMatches | ForEach-Object {
+    $rawVersion = $_.Groups[1].Value
+    [pscustomobject]@{
+      Raw = $rawVersion
+      Sort = [version](($rawVersion -replace '-', '.'))
+    }
   } | Sort-Object -Property Sort -Descending)
-  if (-not $versions -or $versions.Count -eq 0) { throw "Could not discover the latest Wazuh 4.x Windows Agent MSI from the official package index." }
+
+  if (-not $versions -or $versions.Count -eq 0) {
+    throw "Could not find a Wazuh 4.x Windows Agent MSI in the official package list ($packageListUri)."
+  }
   return $versions[0].Raw
 }
 function Install-WazuhAgent {
