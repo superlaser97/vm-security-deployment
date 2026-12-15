@@ -74,4 +74,23 @@ install_base_packages() {
   command -v clamscan >/dev/null 2>&1 || die "clamscan not found"
   command -v yara >/dev/null 2>&1 || die "yara not found; check enabled repositories"
   command -v flock >/dev/null 2>&1 || die "flock not found; util-linux is required"
+
+  # Refresh only packages managed by this deployment; do not run a blanket OS upgrade.
+  local -a managed_packages=()
+  case "$OS_ID" in
+    ubuntu|debian)
+      managed_packages=(ca-certificates curl gnupg cron auditd audispd-plugins clamav clamav-freshclam yara python3 util-linux logrotate)
+      apt-get update
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade "${managed_packages[@]}"
+      ;;
+    rocky|rhel|fedora)
+      managed_packages=(ca-certificates curl gnupg2 audit cronie python3 util-linux logrotate clamav clamd yara)
+      if [[ "$OS_ID" == fedora || ( "$OS_ID" == rocky && "$OS_VERSION_ID" == 10* ) ]]; then
+        managed_packages+=(clamav-freshclam)
+      else
+        managed_packages+=(clamav-update)
+      fi
+      dnf upgrade -y "${managed_packages[@]}" || log "WARNING: One or more optional managed packages could not be upgraded; review package-manager output."
+      ;;
+  esac
 }
