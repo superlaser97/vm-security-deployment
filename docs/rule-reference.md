@@ -84,6 +84,30 @@ These rules are enabled by `ENABLE_YARA_METADATA_PROFILE=true` in both endpoint 
 
 The endpoint scanner reads the YARA rule metadata field `severity` (or `risk`). Missing or unrecognised severity is normalised to `high`, avoiding a silent severity downgrade. Metadata can also include description, author, reference and MITRE information.
 
+## UniFi Cloud Gateway Ultra integration
+
+The optional UniFi integration uses project-local rule IDs `120000–120099`, installed by `manager-install.sh --unifi`. It receives UniFi CEF and hostapd events through the Wazuh 4.x remote syslog listener. The allowed source address must be explicitly supplied with `--unifi-allowed-ip`.
+
+| Rule ID | Alert level | Detection |
+|---:|---:|---|
+| 120000 | 0 | UniFi CEF base event (parent). |
+| 120001 | 5 | Administrator accessed the UniFi console. |
+| 120002 | 7 | UniFi configuration change. |
+| 120003 | 12 | UniFi IPS threat detection. |
+| 120004 | 13 | Five or more IPS detections within five minutes. |
+| 120005 | 7 | Firewall blocked traffic. |
+| 120006 | 8 | Managed UniFi device offline. |
+| 120007 | 8 | UniFi device update failed. |
+| 120009 | 3 | Wireless client connected. |
+| 120010 | 3 | Unclassified CEF event. |
+| 120011 | 8 | RADIUS authentication failure. |
+| 120012 | 10 | Five or more RADIUS failures for one station within two minutes. |
+| 120013–120014 | 3 | Wireless station associated/disassociated. |
+
+The upstream UniFi rules are used as a decoder/event-format reference, not copied as the project's severity policy. Routine firewall blocks and individual authentication failures remain below the Telegram threshold. Confirmed IPS detections are level 12 and repeated detections level 13, so they trigger the existing Critical-only Telegram monitor. The integration does not assume that UniFi exposes failed administrator logins as a distinct CEF event; add a rule only after validating the actual event sample.
+
+The CEF event IDs and field availability may vary by UniFi OS/Network release. Unclassified CEF events are retained at level 3 to support discovery without producing notification noise. Validate representative messages using `wazuh-logtest`. See [the UniFi integration guide](integrations/unifi-cloud-gateway-ultra.md).
+
 ## Windows built-in Defender rules
 
 The Windows implementation collects the `Microsoft-Windows-Windows Defender/Operational` event channel. Wazuh's built-in Windows Defender rules are defined in the 62100–62599 range in `0600-win-wdefender_rules.xml`. These IDs belong to the Wazuh ruleset, not to this project. The Windows Agent configuration and deployment instructions are in [windows/README.md](../windows/README.md).
