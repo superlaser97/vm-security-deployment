@@ -90,10 +90,14 @@ p.write_text(updated)
 PY
   CONFIG_CHANGED=true
 fi
-install -o wazuh -g wazuh -m 0640 "$DECODER_SOURCE" "$DECODER_TARGET"
-install -o wazuh -g wazuh -m 0640 "$RULE_SOURCE" "$RULE_TARGET"
-cmp -s "$DECODER_SOURCE" "$DECODER_TARGET" || DECODER_CHANGED=true
-cmp -s "$RULE_SOURCE" "$RULE_TARGET" || RULE_CHANGED=true
+if [[ ! -f "$DECODER_TARGET" ]] || ! cmp -s "$DECODER_SOURCE" "$DECODER_TARGET"; then
+  install -o wazuh -g wazuh -m 0640 "$DECODER_SOURCE" "$DECODER_TARGET"
+  DECODER_CHANGED=true
+fi
+if [[ ! -f "$RULE_TARGET" ]] || ! cmp -s "$RULE_SOURCE" "$RULE_TARGET"; then
+  install -o wazuh -g wazuh -m 0640 "$RULE_SOURCE" "$RULE_TARGET"
+  RULE_CHANGED=true
+fi
 if ! "$ANALYSISD" -t; then
   cp -a "$BACKUP_DIR/ossec.conf" "$OSSEC_CONF"
   if [[ -f "$BACKUP_DIR/unifi_decoders.xml" ]]; then cp -a "$BACKUP_DIR/unifi_decoders.xml" "$DECODER_TARGET"; else rm -f "$DECODER_TARGET"; fi
