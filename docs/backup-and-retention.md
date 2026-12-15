@@ -153,7 +153,7 @@ The FreshClam fallback cron updater writes to /var/log/clamav/freshclam-update.l
 
 ### Structured detection events
 
-/var/log/linux-security/events.json is rotated weekly with 12 compressed rotations. The rule uses copytruncate and recreates the active file as root:wazuh mode 0640, so Wazuh log collection can continue reading it.
+/var/log/linux-security/events.json is rotated weekly with 12 compressed rotations. The rule uses copytruncate, which copies the current file and truncates it in place so Wazuh log collection can continue reading the same path. The configured file ownership and mode are root:wazuh 0640.
 
 ### Important behaviour
 
