@@ -9,6 +9,10 @@ WINDOWS_GROUP="windows-servers"
 DO_LINUX=true
 DO_WINDOWS=true
 DO_TELEGRAM=false
+DO_UNIFI=false
+UNIFI_ALLOWED_IP=""
+UNIFI_PORT="514"
+UNIFI_PROTOCOL="udp"
 WINDOWS_CHANGED=false
 WINDOWS_BACKUP=""
 WINDOWS_TARGET=""
@@ -26,29 +30,41 @@ Options:
   --skip-windows        Skip Windows shared configuration.
   --manager-home PATH   Wazuh installation path (default: /var/ossec).
   --telegram            Configure Telegram webhook and critical-alert monitor.
+  --unifi               Install UniFi syslog integration (requires --unifi-allowed-ip).
+  --unifi-allowed-ip IP Gateway source IP/CIDR permitted to send syslog.
+  --unifi-port PORT     Syslog port (default: 514).
+  --unifi-protocol      Syslog transport: udp or tcp (default: udp).
   -h, --help            Show this help.
 USAGE
 }
 while (($#)); do
   case "$1" in
-    --linux-group|--windows-group|--manager-home)
+    --linux-group|--windows-group|--manager-home|--unifi-allowed-ip|--unifi-port|--unifi-protocol)
       (($# >= 2)) || fail "Missing value after $1."
       case "$1" in
         --linux-group) LINUX_GROUP="$2" ;;
         --windows-group) WINDOWS_GROUP="$2" ;;
         --manager-home) MANAGER_HOME="$2" ;;
+        --unifi-allowed-ip) UNIFI_ALLOWED_IP="$2" ;;
+        --unifi-port) UNIFI_PORT="$2" ;;
+        --unifi-protocol) UNIFI_PROTOCOL="$2" ;;
       esac
       shift 2
       ;;
     --skip-linux) DO_LINUX=false; shift ;;
     --skip-windows) DO_WINDOWS=false; shift ;;
     --telegram) DO_TELEGRAM=true; shift ;;
+    --unifi) DO_UNIFI=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) fail "Unknown option: $1" ;;
   esac
 done
 [[ $EUID -eq 0 ]] || fail "Run as root."
-[[ "$DO_LINUX" == true || "$DO_WINDOWS" == true || "$DO_TELEGRAM" == true ]] || fail "Nothing selected."
+[[ "$DO_LINUX" == true || "$DO_WINDOWS" == true || "$DO_TELEGRAM" == true || "$DO_UNIFI" == true ]] || fail "Nothing selected."
+if [[ "$DO_UNIFI" == true ]]; then
+  [[ -n "$UNIFI_ALLOWED_IP" ]] || fail "--unifi requires --unifi-allowed-ip IP_OR_CIDR."
+  [[ -r "$BASE_DIR/install-unifi.sh" ]] || fail "UniFi installer is missing."
+fi
 if [[ "$DO_TELEGRAM" == true ]]; then
   command -v python3 >/dev/null 2>&1 || fail "python3 is required for Telegram alert setup."
   [[ -r "$BASE_DIR/setup-telegram-alerts.py" ]] || fail "Telegram setup helper is missing."
@@ -128,6 +144,10 @@ if [[ "$DO_WINDOWS" == true && "$WINDOWS_CHANGED" == true ]]; then
   systemctl is-active --quiet wazuh-manager || fail "Wazuh Manager is not active after configuration."
 fi
 ROLLBACK_NEEDED=false
+if [[ "$DO_UNIFI" == true ]]; then
+  log "Installing UniFi remote syslog integration."
+  WAZUH_HOME="$MANAGER_HOME" bash "$BASE_DIR/install-unifi.sh" --allowed-ip "$UNIFI_ALLOWED_IP" --port "$UNIFI_PORT" --protocol "$UNIFI_PROTOCOL"
+fi
 if [[ "$DO_TELEGRAM" == true ]]; then
   log "Configuring Telegram notification channel and critical-alert monitor through the Wazuh Indexer API."
 
@@ -178,3 +198,4 @@ log "Manager setup completed."
 [[ "$DO_WINDOWS" != true ]] || log "Windows endpoints: use group '$WINDOWS_GROUP'."
 log "Wazuh Manager, Indexer and Dashboard binaries were not installed or upgraded."
 [[ "$DO_TELEGRAM" != true ]] || log "Telegram notification configuration was added to the existing OpenSearch Indexer."
+[[ "$DO_UNIFI" != true ]] || log "UniFi syslog integration was configured for source '$UNIFI_ALLOWED_IP' on $UNIFI_PROTOCOL/$UNIFI_PORT."
