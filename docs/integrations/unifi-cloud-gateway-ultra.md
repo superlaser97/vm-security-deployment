@@ -31,19 +31,19 @@ The installer does not change your gateway's remote-syslog settings or host fire
 
 | Event | Rule ID | Level | Telegram |
 |---|---:|---:|---|
-| Admin console access | 120001 | 5 | No |
-| Configuration change | 120002 | 7 | No |
-| IPS detection | 120003 | 12 | Yes |
-| Repeated IPS detections | 120004 | 13 | Yes |
-| Firewall block | 120005 | 7 | No |
-| Managed device offline | 120006 | 8 | No |
-| Device update failed | 120007 | 8 | No |
-| Administrator authentication failure (when exposed in the message) | 120008 | 8 | No |
-| Wireless client connected | 120009 | 3 | No |
-| Unclassified CEF event | 120010 | 3 | No |
-| RADIUS authentication failure | 120011 | 8 | No |
-| Repeated RADIUS failures | 120012 | 10 | No |
-| Wireless station associated/disassociated | 120013/120014 | 3 | No |
+| Admin console access | 119001 | 5 | No |
+| Configuration change | 119002 | 7 | No |
+| IPS detection | 119003 | 12 | Yes |
+| Repeated IPS detections | 119004 | 13 | Yes |
+| Firewall block | 119005 | 7 | No |
+| Managed device offline | 119006 | 8 | No |
+| Device update failed | 119007 | 8 | No |
+| Administrator authentication failure (when exposed in the message) | 119008 | 8 | No |
+| Wireless client connected | 119009 | 3 | No |
+| Unclassified CEF event | 119010 | 3 | No |
+| RADIUS authentication failure | 119011 | 8 | No |
+| Repeated RADIUS failures | 119012 | 10 | No |
+| Wireless station associated/disassociated | 119013/119014 | 3 | No |
 
 Telegram follows the repository-wide policy: only levels 12–15 are notified. Routine firewall denies, individual authentication failures and operational events remain searchable without generating Telegram noise. Rule matching depends on the event fields emitted by the installed UniFi OS/Network versions; verify representative samples with `wazuh-logtest`.
 
