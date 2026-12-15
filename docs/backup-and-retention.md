@@ -2,8 +2,6 @@
 
 This project has three local safeguards. They are **not** a full Wazuh backup or disaster-recovery system.
 
-![Manager backup flow](images/manager-backup-flow.png)
-
 ## 1. Wazuh Manager configuration backup
 
 When project-managed rules or a target group's `agent.conf` need to change, the Manager setup saves existing files to:
