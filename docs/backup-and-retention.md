@@ -10,6 +10,8 @@ When project-managed rules or a target group's `agent.conf` need to change, the 
 /var/ossec/etc/linux-security-backups/YYYYMMDD-HHMMSS-PID/
 ```
 
+![Manager backup and rollback flow](images/manager-backup-flow.png)
+
 The backup can contain:
 
 - `linux_security_rules.xml`
@@ -65,16 +67,18 @@ systemctl is-active auditd
 sudo auditctl -s
 ```
 
-## 3. Linux log rotation
+## 3. Endpoint log retention
 
-The installer creates `/etc/logrotate.d/linux-security`.
+![Endpoint retention and recovery](images/endpoint-retention.png)
+
+Linux logrotate policy is installed at `/etc/logrotate.d/linux-security`.
 
 | Logs | Policy |
 |---|---|
-| Linux scan/cron logs, ClamAV daily scan, FreshClam updater, YARA scan | Weekly, 8 compressed rotations |
+| Scan/cron, ClamAV daily scan, FreshClam updater and YARA scan | Weekly, 8 compressed rotations |
 | `/var/log/linux-security/events.json` | Weekly, 12 compressed rotations |
 
-The policy uses `copytruncate` so the active log path remains available to Wazuh Agent. A small window in which log entries can be missed is possible with this method. Missing and empty logs are ignored.
+The policy uses `copytruncate` so the active log path remains available to Wazuh Agent. A small window in which log entries can be missed is possible. Missing and empty logs are ignored.
 
 Check the policy:
 
@@ -83,19 +87,9 @@ sudo cat /etc/logrotate.d/linux-security
 sudo logrotate -d /etc/logrotate.conf
 ```
 
-Debug mode does not rotate files. To test rotation, use a temporary log and a separate state file; do not force rotation of production logs just for testing.
+Debug mode does not rotate files. Test with a temporary log and separate state file; do not force rotation of production logs.
 
-## 4. Windows deployment logs
-
-Windows deployment logs are stored in:
-
-```text
-C:\\ProgramData\\VMSecurity\\logs
-```
-
-At the start of each deployment, the installer deletes only `deploy-*.log` files older than 90 days. Recent matching logs and unrelated files are kept. This is not a scheduled cleanup task.
-
-The Windows uninstaller removes the project state directory after confirmation.
+Windows deployment logs are stored in `C:\\ProgramData\\VMSecurity\\logs`. At the start of each deployment, the installer deletes only `deploy-*.log` files older than 90 days. This is not a scheduled cleanup task.
 
 ## Validation performed
 
