@@ -17,9 +17,7 @@ The VM needs network access to the Manager for Agent reporting and enrollment, a
 Replace the example address with the Manager or agent load-balancer DNS name/IP. Run these commands in Administrator PowerShell:
 
 ```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force
-$p="$env:TEMP\vm-security-install.ps1"
-Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/install.ps1" -OutFile $p
+Set-ExecutionPolicy Bypass -Scope Process -Force; $p="$env:TEMP\vm-security-install.ps1"; Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/install.ps1" -OutFile $p
 & $p -Manager "<WAZUH_MANAGER_IP_OR_DNS>"
 ```
 
@@ -58,9 +56,7 @@ In Wazuh, confirm the endpoint is connected and belongs to the expected group. D
 Open Administrator PowerShell and run:
 
 ```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force
-$p="$env:TEMP\vm-security-uninstall.ps1"
-Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/uninstall.ps1" -OutFile $p
+Set-ExecutionPolicy Bypass -Scope Process -Force; $p="$env:TEMP\vm-security-uninstall.ps1"; Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/uninstall.ps1" -OutFile $p
 & $p
 ```
 
