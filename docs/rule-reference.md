@@ -29,8 +29,8 @@ The change affects alerts generated after the Manager loads the override. Existi
 
 | Rule ID | Alert level | Detection |
 |---:|---:|---|
-| 100500 | 12 | ClamAV detected malware. |
-| 100501 | 12 | YARA rule matched a file. |
+| 100500 | 15 | ClamAV detected malware. |
+| 100501 | 15 | YARA rule matched a file. |
 | 100502 | 8 | Scanner or integration error. |
 | 100510 | 8 | Auditd identity/account configuration changed. |
 | 100511 | 10 | Sudo privilege configuration changed. |
