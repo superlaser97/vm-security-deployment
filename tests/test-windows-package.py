@@ -38,11 +38,13 @@ for fragment in ("Get-MpComputerStatus", "Get-AuthenticodeSignature",
     assert fragment in deploy, f"Missing installer capability: {fragment}"
 for fragment in ("Invoke-WebRequest", "windows/deploy.ps1", "& $TempScript"):
     assert fragment in install, f"Missing bootstrap capability: {fragment}"
-for fragment in ("RemoveWazuhAgent", "msiexec.exe", "Get-ItemProperty"):
+for fragment in ("wazuh-agent-installed-by-project", "msiexec.exe", "Get-ItemProperty", "Continue? [y/N]"):
     assert fragment in uninstall, f"Missing uninstall capability: {fragment}"
 for fragment in ("Start-MpScan", "Get-MpComputerStatus"):
     assert fragment in scan, f"Missing scan capability: {fragment}"
 assert "ClamAV" in readme and "ClamAV" in deploy
 assert "Sysmon" in readme and "optional" in readme.lower()
 assert "Defender and its settings" in readme
+assert "Get-LatestWazuhAgentVersion" in deploy
+assert "client.keys" in deploy
 print("PASS: Windows-native install, uninstall, Defender collection and Manager XML are present.")
