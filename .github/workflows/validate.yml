@@ -68,6 +68,9 @@ jobs:
 
       - name: Validate Dashboard saved objects
         run: python3 tests/test-dashboard-objects.py
+      - name: Validate storage retention controls
+        run: python3 tests/test-storage-hygiene.py
+
       - name: Validate Windows-native package
         run: python3 tests/test-windows-package.py
       - name: Validate one-command install and uninstall entry points
