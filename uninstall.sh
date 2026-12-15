@@ -4,6 +4,7 @@ set -Eeuo pipefail
 umask 027
 
 ASSUME_YES=false
+KEEP_STATE_DIR=false
 STATE_DIR="/var/lib/linux-security-deployment"
 PACKAGE_STATE="$STATE_DIR/installed-packages"
 
@@ -52,6 +53,24 @@ if [[ "$ASSUME_YES" != true ]]; then
   IFS= read -r answer < /dev/tty || answer=""
   [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] || { log "Cancelled. No changes made."; exit 0; }
 fi
+
+restart_auditd_service() {
+  local os_id="" os_like=""
+  if [[ -r /etc/os-release ]]; then
+    . /etc/os-release
+    os_id="${ID:-}"
+    os_like="${ID_LIKE:-}"
+  fi
+
+  case " ${os_id} ${os_like} " in
+    *" rhel "*|*" fedora "*|*" centos "*|*" rocky "*|*" almalinux "*|*" ol "*)
+      service auditd restart
+      ;;
+    *)
+      systemctl restart auditd
+      ;;
+  esac
+}
 
 remove_file() {
   local path="$1"
@@ -102,6 +121,38 @@ remove_file /var/log/yara/daily-scan.log
 remove_tree /opt/linux-security
 remove_tree /etc/linux-security
 
-remove_tree "$STATE_DIR"
+if [[ -f "$STATE_DIR/auditd.conf.original" ]]; then
+  local_auditd_conf="/etc/audit/auditd.conf"
+  original_auditd_conf="$STATE_DIR/auditd.conf.original"
+  if cp -a "$original_auditd_conf" "$local_auditd_conf"; then
+    if ! cmp -s "$original_auditd_conf" "$local_auditd_conf"; then
+      KEEP_STATE_DIR=true
+      log "WARNING: Restored Auditd config did not match its backup; backup retained at $original_auditd_conf."
+    elif systemctl is-active --quiet auditd; then
+      if restart_auditd_service; then
+        if systemctl is-active --quiet auditd && cmp -s "$original_auditd_conf" "$local_auditd_conf"; then
+          log "Restored the original Auditd configuration and verified the service restart."
+        else
+          KEEP_STATE_DIR=true
+          log "WARNING: Auditd did not remain active with the restored configuration; backup retained at $original_auditd_conf."
+        fi
+      else
+        KEEP_STATE_DIR=true
+        log "WARNING: Original Auditd config was restored but the service restart failed; backup retained at $original_auditd_conf."
+      fi
+    else
+      log "Restored and verified the original Auditd configuration; Auditd was not active."
+    fi
+  else
+    KEEP_STATE_DIR=true
+    log "WARNING: Could not restore the original Auditd configuration; backup retained at $original_auditd_conf."
+  fi
+fi
+
+if [[ "$KEEP_STATE_DIR" == true ]]; then
+  log "Retaining $STATE_DIR because the Auditd backup may be needed for recovery."
+else
+  remove_tree "$STATE_DIR"
+fi
 rmdir /etc/linux-security /opt/linux-security/bin /opt/linux-security 2>/dev/null || true
 log "Linux endpoint uninstall completed. Manager-side endpoint records and groups were not changed."

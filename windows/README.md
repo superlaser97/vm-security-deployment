@@ -64,6 +64,10 @@ The uninstaller shows a removal summary and requires confirmation (default No). 
 
 Microsoft Defender and its settings are never removed or disabled by the uninstaller. Remove the disconnected endpoint entry from the Wazuh Manager when appropriate.
 
+## Deployment log retention
+
+Project deployment logs are written to `C:\\ProgramData\\VMSecurity\\logs`. At the start of each deployment, the installer removes only `deploy-*.log` files older than 90 days. Other files in the directory are not affected. The Windows uninstaller removes the project state directory after confirmation.
+
 ## What Windows sends to Wazuh
 
 - Microsoft Defender Antivirus events.

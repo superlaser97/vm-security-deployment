@@ -42,7 +42,7 @@ ${SCAN_MINUTE} ${SCAN_HOUR} * * * root /opt/linux-security/bin/daily-scan.sh >> 
 CRON
 
   write_file_if_changed /etc/logrotate.d/linux-security 0644 <<'ROTATE'
-/var/log/linux-security/*.log /var/log/clamav/daily-scan.log /var/log/yara/daily-scan.log {
+/var/log/linux-security/*.log /var/log/clamav/daily-scan.log /var/log/clamav/freshclam-update.log /var/log/yara/daily-scan.log {
     weekly
     rotate 8
     compress

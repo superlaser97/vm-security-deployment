@@ -68,6 +68,49 @@ Get-Service WazuhSvc
 Get-MpComputerStatus
 ```
 
+## Storage and retention
+
+The project applies bounded retention to its own endpoint and Manager-generated files. These defaults are starting points for test deployments; review them against operational, legal and audit requirements before production use.
+
+| Data | Default behavior | Notes |
+|---|---|---|
+| Linux scanner and cron logs | Weekly rotation, 8 compressed rotations | Includes the FreshClam fallback updater log. |
+| Linux detection event JSON | Weekly rotation, 12 compressed rotations | Wazuh log collection reads this file; rotation uses copy-truncate. |
+| Auditd | 50 MiB per file, 10 rotated files, rotate action | Approximate upper bound is 500 MiB per endpoint, excluding small metadata/temporary overhead. The installer saves the original `/etc/audit/auditd.conf` in `/var/lib/linux-security-deployment/auditd.conf.original`; uninstall restores it. Existing space-left and action settings are not changed. |
+| Windows project deployment logs | 90 days | Only old `deploy-*.log` files in `C:\\ProgramData\VMSecurity\\logs` are pruned during a deployment run. |
+| Manager configuration backups | Latest 10 timestamped project backup directories | Only directories matching the project's timestamp-PID naming convention are pruned. Other files and directories are left untouched. |
+| Wazuh Indexer alerts, inventory and vulnerability state | No policy installed by this project | Configure Index State Management separately after choosing retention requirements. |
+
+The Auditd file-size and rotation-count settings are project defaults, not a universal audit-retention recommendation. Audit evidence requirements may require larger files, more rotations, central forwarding, or a different retention design. The endpoint installer does not change Auditd's `space_left_action`, `admin_space_left_action`, or other alerting actions.
+
+The project does not delete Wazuh Indexer data, vulnerability state, agent databases or Wazuh archives. Do not manually delete files under the Indexer data directory. See [Storage capacity and retention planning](storage-capacity-and-retention.md) for central sizing assumptions and an example ISM policy.
+
+### Check endpoint storage
+
+Linux:
+
+```bash
+df -hT
+sudo du -xhd1 /var/ossec /var/lib/clamav /var/log/audit /var/log/linux-security /var/log/clamav 2>/dev/null | sort -h
+sudo auditctl -s
+sudo grep -E '^(max_log_file|num_logs|max_log_file_action|space_left_action|admin_space_left_action)' /etc/audit/auditd.conf
+```
+
+Windows (Administrator PowerShell):
+
+```powershell
+$paths = @("${env:ProgramFiles(x86)}\ossec-agent", "${env:ProgramData}\VMSecurity")
+foreach ($path in $paths) {
+  if (Test-Path $path) {
+    $bytes = (Get-ChildItem $path -File -Recurse -Force -ErrorAction SilentlyContinue |
+      Measure-Object Length -Sum).Sum
+    [pscustomobject]@{ Path = $path; SizeGB = [math]::Round($bytes / 1GB, 3) }
+  }
+}
+```
+
+These commands measure local usage; they do not predict production capacity. Capture representative measurements during testing before finalising VM disk allocations.
+
 ## Safety and rollback
 
 The endpoint uninstaller previews the removal and requires explicit confirmation (default No). Linux removes only OS packages recorded as newly installed by this project; packages already present before deployment are retained. Windows removes the Wazuh Agent only when the installer recorded that it originally installed it. Project logs and project configuration are removed after confirmation.
