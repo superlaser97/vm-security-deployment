@@ -81,6 +81,7 @@ PY
 
 install_wazuh_agent() {
   local package_present=false package_changed=false repo_changed=false current_version=""
+  local enrollment_backup_dir=""
   log "Checking official Wazuh package repository and Agent installation"
 
   if [[ "$OS_PKG_MANAGER" == apt ]]; then
@@ -111,6 +112,9 @@ REPO
     export WAZUH_MANAGER WAZUH_AGENT_NAME WAZUH_AGENT_GROUP
     [[ -z "${WAZUH_REGISTRATION_PASSWORD:-}" ]] || export WAZUH_REGISTRATION_PASSWORD
     if [[ "$package_present" == true ]]; then
+      enrollment_backup_dir="$(mktemp -d /var/tmp/linux-security-wazuh-backup.XXXXXX)"
+      [[ ! -f /var/ossec/etc/ossec.conf ]] || cp -a /var/ossec/etc/ossec.conf "$enrollment_backup_dir/ossec.conf"
+      [[ ! -f /var/ossec/etc/client.keys ]] || cp -a /var/ossec/etc/client.keys "$enrollment_backup_dir/client.keys"
       if apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark unhold wazuh-agent >/dev/null; fi
       log "Upgrading Wazuh Agent from $current_version to the latest available 4.x package"
       DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade wazuh-agent
@@ -149,6 +153,9 @@ REPO
     export WAZUH_MANAGER WAZUH_AGENT_NAME WAZUH_AGENT_GROUP
     [[ -z "${WAZUH_REGISTRATION_PASSWORD:-}" ]] || export WAZUH_REGISTRATION_PASSWORD
     if [[ "$package_present" == true ]]; then
+      enrollment_backup_dir="$(mktemp -d /var/tmp/linux-security-wazuh-backup.XXXXXX)"
+      [[ ! -f /var/ossec/etc/ossec.conf ]] || cp -a /var/ossec/etc/ossec.conf "$enrollment_backup_dir/ossec.conf"
+      [[ ! -f /var/ossec/etc/client.keys ]] || cp -a /var/ossec/etc/client.keys "$enrollment_backup_dir/client.keys"
       log "Upgrading Wazuh Agent from $current_version to the latest available 4.x package"
       dnf upgrade -y --enablerepo=wazuh wazuh-agent
     else
@@ -160,6 +167,13 @@ REPO
     [[ "$new_version" == "$current_version" ]] || package_changed=true
   else
     die "Wazuh Agent installation is not implemented for package manager: $OS_PKG_MANAGER."
+  fi
+
+  if [[ -n "$enrollment_backup_dir" ]]; then
+    [[ ! -f "$enrollment_backup_dir/ossec.conf" ]] || cp -a "$enrollment_backup_dir/ossec.conf" /var/ossec/etc/ossec.conf
+    [[ ! -f "$enrollment_backup_dir/client.keys" ]] || cp -a "$enrollment_backup_dir/client.keys" /var/ossec/etc/client.keys
+    rm -rf -- "$enrollment_backup_dir"
+    log "Restored existing Wazuh Agent configuration and enrollment keys after package upgrade."
   fi
 
   if [[ "$package_present" == true && -s /var/ossec/etc/client.keys ]]; then
