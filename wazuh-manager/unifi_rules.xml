@@ -30,7 +30,8 @@
 
   <rule id="119004" level="13" frequency="5" timeframe="300">
     <if_matched_sid>119003</if_matched_sid>
-    <description>Repeated UniFi IPS detections (5 or more in 5 minutes)</description>
+    <same_srcip />
+    <description>Repeated UniFi IPS detections from the same source (5 or more in 5 minutes)</description>
     <group>unifi,ids,attack,</group>
   </rule>
 
