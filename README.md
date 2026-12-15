@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment
 sudo bash install.sh --manager <WAZUH_MANAGER_IP_OR_DNS>
 ```
 
-The installer downloads the package and configures the endpoint. Downloading and running it separately keeps standard input connected to the terminal, so you can enter the Manager address when prompted. To use the prompt, run `sudo bash install.sh` without the `--manager` option. On supported Linux systems it installs or configures:
+The installer downloads the package and configures the endpoint. Run the same two commands again whenever you want to update it: project-managed packages and configuration are refreshed, and the Wazuh Agent is upgraded to the latest available 4.x package from the official repository. Existing Agent enrollment keys and identity are preserved. To use the Manager prompt, run `sudo bash install.sh` without the `--manager` option. On supported Linux systems it installs or configures:
 
 - Wazuh Agent, connected to your Manager.
 - ClamAV with automatic signature updates.
@@ -50,10 +50,13 @@ Supported Linux releases: Ubuntu 22.04/24.04/26.04 LTS, Debian 12/13, Rocky Linu
 Open **Windows PowerShell as Administrator** on each Windows VM. Replace the example with the Manager or agent load-balancer address.
 
 ```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; $p="$env:TEMP\vm-security-install.ps1"; Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/install.ps1" -OutFile $p; & $p -Manager "<WAZUH_MANAGER_IP_OR_DNS>"
+Set-ExecutionPolicy Bypass -Scope Process -Force
+$p="$env:TEMP\vm-security-install.ps1"
+Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/install.ps1" -OutFile $p
+& $p -Manager "<WAZUH_MANAGER_IP_OR_DNS>"
 ```
 
-The installer connects the Wazuh Agent and checks Microsoft Defender Antivirus. It does not install a second antivirus. It collects Defender security events through Wazuh.
+The installer upgrades an existing Wazuh Agent to the latest available 4.x Windows release, preserving its Manager address, `ossec.conf` and enrollment keys. It checks Microsoft Defender Antivirus but does not install a second antivirus or override Defender policy.
 
 Supported systems: 64-bit Windows 10/11 and Windows Server 2016 or later. Defender must be installed and available. Existing Group Policy, MDM and antivirus settings are not overridden.
 
@@ -64,24 +67,29 @@ Uninstalling this project does not uninstall shared security software unless you
 **Linux — remove this project's scanner, schedule and Auditd rules:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/uninstall.sh | sudo bash -s --
+curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/uninstall.sh -o uninstall.sh
+sudo bash uninstall.sh
 ```
 
 To also uninstall the Wazuh Agent:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/uninstall.sh | sudo bash -s -- --remove-wazuh-agent
+curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/uninstall.sh -o uninstall.sh
+sudo bash uninstall.sh
 ```
 
-To delete the project's Linux security logs as well, add --remove-logs. ClamAV, YARA, Auditd and other system packages are kept because they may be used by other applications.
+The uninstaller previews the removal and requires confirmation (default No). It removes only packages recorded as newly installed by this project; pre-existing shared packages are retained. Use `sudo bash uninstall.sh --yes` to skip the prompt.
 
 **Windows — open PowerShell as Administrator:**
 
 ```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; $p="$env:TEMP\vm-security-uninstall.ps1"; Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/uninstall.ps1" -OutFile $p; & $p
+Set-ExecutionPolicy Bypass -Scope Process -Force
+$p="$env:TEMP\vm-security-uninstall.ps1"
+Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/uninstall.ps1" -OutFile $p
+& $p
 ```
 
-Add -RemoveWazuhAgent to uninstall the Wazuh Agent as well, or -RemoveLogs to remove the local deployment logs. Microsoft Defender and its settings are left unchanged.
+The uninstaller previews the removal and requires confirmation (default No). It removes the Wazuh Agent only if the installer recorded that it originally installed it. Microsoft Defender and its settings are left unchanged.
 
 After removing an Agent, remove its disconnected entry from the Wazuh Manager when appropriate. Manager-side groups and shared settings are not removed. When keeping the Wazuh Agent, move it out of the project's endpoint group or update that group's shared settings centrally to stop project-specific collection.
 
