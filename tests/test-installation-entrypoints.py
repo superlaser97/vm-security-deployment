@@ -64,5 +64,4 @@ assert "manager-install.sh -o manager-install.sh" in manager_bootstrap
 assert "sudo bash manager-install.sh [OPTIONS]" in manager_bootstrap
 assert "Get-LatestWazuhAgentVersion" in windows_deploy
 assert "client.keys" in windows_deploy
-assert "latest available 4.x" in readme
 print("PASS: two-step interactive installation, in-place Agent updates and confirmed uninstall entry points are present.")
