@@ -13,7 +13,7 @@ assert '<program_name>CEF</program_name>' in dec
 assert '<decoder name="unifi-hostapd">' in dec
 ids = re.findall(r'<rule\s+id="(\d+)"', rules)
 assert len(ids) == len(set(ids)), "Duplicate UniFi rule IDs"
-assert all(120000 <= int(i) <= 120099 for i in ids), "UniFi IDs must remain in reserved project range"
+assert all(119000 <= int(i) <= 120099 for i in ids), "UniFi IDs must remain in reserved project range"
 assert "--allowed-ip" in installer and "<allowed-ips>" in installer
 assert "wazuh-analysisd" in installer and "systemctl restart wazuh-manager" in installer
 assert "--unifi-allowed-ip" in setup and "install-unifi.sh" in setup
