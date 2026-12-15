@@ -17,6 +17,14 @@ install_missing_packages() {
     apt) apt-get update ;;
   esac
   pkg_install "${missing[@]}"
+  local state_dir="/var/lib/linux-security-deployment"
+  local state_file="$state_dir/installed-packages"
+  install -d -m 0750 "$state_dir"
+  touch "$state_file"
+  chmod 0600 "$state_file"
+  for package in "${missing[@]}"; do
+    grep -Fxq "$package" "$state_file" || printf '%s\\n' "$package" >> "$state_file"
+  done
 }
 
 install_base_packages() {
