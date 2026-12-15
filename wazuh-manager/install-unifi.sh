@@ -73,11 +73,30 @@ BLOCK="$(cat <<EOF
   </remote>
 EOF
 )"
-if grep -q '<connection>syslog</connection>' "$OSSEC_CONF"; then
-  if ! grep -Fq "$BLOCK" "$OSSEC_CONF"; then
-    fail "A syslog listener already exists in ossec.conf. Review it manually; refusing to overwrite it."
-  fi
-else
+set +e
+python3 - "$OSSEC_CONF" "$ALLOWED_IP" "$PORT" "$PROTOCOL" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+path, allowed_ip, port, protocol = sys.argv[1:]
+root = ET.parse(path).getroot()
+listeners = []
+for remote in root.findall("remote"):
+    if (remote.findtext("connection") or "").strip() == "syslog":
+        listeners.append((
+            (remote.findtext("allowed-ips") or "").strip(),
+            (remote.findtext("port") or "").strip(),
+            (remote.findtext("protocol") or "").strip().lower(),
+        ))
+if not listeners:
+    raise SystemExit(2)
+if (allowed_ip, port, protocol) in listeners:
+    raise SystemExit(0)
+print("A different syslog listener already exists; refusing to overwrite it.", file=sys.stderr)
+raise SystemExit(3)
+PY
+listener_status=$?
+set -e
+if [[ "$listener_status" -eq 2 ]]; then
   python3 - "$OSSEC_CONF" "$BLOCK" <<'PY'
 from pathlib import Path
 import re, sys
@@ -89,6 +108,8 @@ if n != 1:
 p.write_text(updated)
 PY
   CONFIG_CHANGED=true
+elif [[ "$listener_status" -ne 0 ]]; then
+  fail "A conflicting syslog listener already exists in ossec.conf. Review it manually."
 fi
 if [[ ! -f "$DECODER_TARGET" ]] || ! cmp -s "$DECODER_SOURCE" "$DECODER_TARGET"; then
   install -o wazuh -g wazuh -m 0640 "$DECODER_SOURCE" "$DECODER_TARGET"
