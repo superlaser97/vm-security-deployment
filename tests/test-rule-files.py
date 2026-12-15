@@ -9,10 +9,11 @@ MANAGER = ROOT / "wazuh-manager"
 XML_FILES = [
     MANAGER / "agent.conf",
     MANAGER / "linux_security_rules.xml",
-    MANAGER / "unifi_decoders.xml",
     MANAGER / "unifi_rules.xml",
     *sorted((MANAGER / "profiles").glob("*.xml")),
 ]
+
+ET.fromstring("<root>" + (MANAGER / "unifi_decoders.xml").read_text() + "</root>")
 
 rule_ids: dict[str, Path] = {}
 rule_refs: list[tuple[str, Path]] = []
