@@ -42,7 +42,9 @@ for fragment in ("wazuh-agent-installed-by-project", "msiexec.exe", "Get-ItemPro
     assert fragment in uninstall, f"Missing uninstall capability: {fragment}"
 for fragment in ("Start-MpScan", "Get-MpComputerStatus"):
     assert fragment in scan, f"Missing scan capability: {fragment}"
-assert "ClamAV" in readme and "ClamAV" in deploy
+assert "Microsoft Defender Antivirus" in readme and "Microsoft Defender Antivirus" in deploy
+assert "does not install ClamAV" in readme.lower()
+assert "Does not install ClamAV" in deploy
 assert "Sysmon" in readme and "optional" in readme.lower()
 assert "Defender and its settings" in readme
 assert "Get-LatestWazuhAgentVersion" in deploy
