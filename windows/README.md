@@ -66,7 +66,7 @@ Microsoft Defender and its settings are never removed or disabled by the uninsta
 
 ## Deployment log retention
 
-Project deployment logs are written to `C:\\ProgramData\\VMSecurity\\logs`. At the start of each deployment, the installer removes only `deploy-*.log` files older than 90 days. Other files in the directory are not affected. The Windows uninstaller removes the project state directory after confirmation.
+Project deployment logs are written to `C:\\ProgramData\\VMSecurity\\logs`. At the start of each deployment, the installer removes only `deploy-*.log` files older than 90 days. Other files in the directory are not affected. The Windows uninstaller removes the project state directory after confirmation. See [Backup, Recovery and Retention](../docs/backup-and-retention.md) for the detailed scope and verification command.
 
 ## What Windows sends to Wazuh
 
