@@ -102,6 +102,17 @@ remove_file /var/log/yara/daily-scan.log
 remove_tree /opt/linux-security
 remove_tree /etc/linux-security
 
+if [[ -f "$STATE_DIR/auditd.conf.original" ]]; then
+  if install -o root -g root -m 0640 "$STATE_DIR/auditd.conf.original" /etc/audit/auditd.conf; then
+    if systemctl is-active --quiet auditd; then
+      systemctl restart auditd || log "WARNING: Auditd config was restored but the service restart failed."
+    fi
+    log "Restored the original Auditd configuration."
+  else
+    log "WARNING: Could not restore the original Auditd configuration; backup retained at $STATE_DIR/auditd.conf.original."
+  fi
+fi
+
 remove_tree "$STATE_DIR"
 rmdir /etc/linux-security /opt/linux-security/bin /opt/linux-security 2>/dev/null || true
 log "Linux endpoint uninstall completed. Manager-side endpoint records and groups were not changed."
