@@ -556,7 +556,8 @@ def ensure_alerting_config_index(api: OpenSearchAPI) -> None:
 
 def find_existing_monitor(
     api: OpenSearchAPI, channel_id: str, chat_id: str, thread_id: str
-) -> dict[str, Any] | None:
+) -> list[dict[str, Any]]:
+    """Find every exact-name managed monitor, regardless of its old destination."""
     search_result = api.request(
         f"{MONITOR_ENDPOINT}/_search",
         method="POST",
@@ -565,36 +566,22 @@ def find_existing_monitor(
             "query": {"match": {"monitor.name": MONITOR_NAME}},
         },
     )
-    hits = search_result.get("hits", {}).get("hits", [])
-    exact_hits = []
-    for hit in hits:
+    existing: list[dict[str, Any]] = []
+    for hit in search_result.get("hits", {}).get("hits", []):
         document = hit.get("_source", {})
         # OpenSearch stores monitor fields either directly in _source or under
         # a nested "monitor" object depending on the plugin/indexer version.
         source = document.get("monitor", document)
-        if source.get("name") == MONITOR_NAME:
-            exact_hits.append((hit, source))
-    if not exact_hits:
-        return None
-
-    hit, source = exact_hits[0]
-    if not monitor_matches_settings(source, channel_id, chat_id, thread_id):
-        raise SetupError(
-            f"A monitor named '{MONITOR_NAME}' already exists with a different "
-            "notification destination or chat/topic. Review it in OpenSearch "
-            "Alerting before rerunning; it was not modified."
-        )
-    monitor_id = str(hit.get("_id", ""))
-    if not monitor_id:
-        raise SetupError(
-            f"OpenSearch found '{MONITOR_NAME}' but did not return its monitor ID."
-        )
-    return {
-        "id": monitor_id,
-        "seq_no": hit.get("_seq_no"),
-        "primary_term": hit.get("_primary_term"),
-        "source": source,
-    }
+        if source.get("name") != MONITOR_NAME:
+            continue
+        monitor_id = str(hit.get("_id", ""))
+        if not monitor_id:
+            raise SetupError(
+                f"OpenSearch found '{MONITOR_NAME}' but did not return every monitor ID; "
+                "no monitor was changed."
+            )
+        existing.append({"id": monitor_id})
+    return existing
 
 
 def configure_monitor(
@@ -602,60 +589,49 @@ def configure_monitor(
     channel_id: str,
     chat_id: str,
     thread_id: str,
-    existing_monitor: dict[str, Any] | None = None,
+    existing_monitors: list[dict[str, Any]] | None = None,
 ) -> str:
+    """Create the current managed monitor, then remove older exact-name copies."""
+    existing_monitors = existing_monitors or []
     expected_monitor = build_monitor(channel_id, chat_id, thread_id)
-    if existing_monitor:
-        monitor_id = str(existing_monitor["id"])
-        current_source = existing_monitor["source"]
-        if monitor_has_current_notification_filter(current_source):
-            print(
-                "The managed Telegram monitor already uses the current notification filter "
-                "and these Telegram settings; leaving it unchanged."
-            )
-            return monitor_id
 
-        # Preserve OpenSearch-generated IDs and state metadata when replacing
-        # the managed monitor's previous notification query with the current coverage filter.
-        update_payload = expected_monitor
-        update_payload["enabled"] = current_source.get("enabled", True)
-        for key in ("enabled_time", "schema_version", "user", "rbac_roles"):
-            if key in current_source:
-                update_payload[key] = current_source[key]
-
-        old_triggers = current_source.get("triggers", [])
-        if old_triggers and update_payload.get("triggers"):
-            old_trigger = old_triggers[0]
-            new_trigger = update_payload["triggers"][0]
-            if old_trigger.get("id"):
-                new_trigger["id"] = old_trigger["id"]
-            old_actions = old_trigger.get("actions", [])
-            new_actions = new_trigger.get("actions", [])
-            if old_actions and new_actions and old_actions[0].get("id"):
-                new_actions[0]["id"] = old_actions[0]["id"]
-
-        update_path = f"{MONITOR_ENDPOINT}/{monitor_id}"
-        seq_no = existing_monitor.get("seq_no")
-        primary_term = existing_monitor.get("primary_term")
-        if seq_no is not None and primary_term is not None:
-            update_path += f"?if_seq_no={seq_no}&if_primary_term={primary_term}"
-        api.request(update_path, method="PUT", payload=update_payload)
+    if existing_monitors:
         print(
-            "Updated the existing Telegram monitor with severity-based and "
-            "detection-specific notification coverage."
+            f"Found {len(existing_monitors)} existing monitor(s) named "
+            f"'{MONITOR_NAME}'. Recreating the managed monitor with the supplied "
+            "Telegram destination; existing matching monitor(s) will be removed."
         )
-        return monitor_id
 
+    # Create first so an API failure does not leave alerting without a monitor.
     result = api.request(
         MONITOR_ENDPOINT,
         method="POST",
         payload=expected_monitor,
     )
-    monitor_id = result.get("_id")
-    if not monitor_id:
+    new_monitor_id = str(result.get("_id", ""))
+    if not new_monitor_id:
         raise SetupError(f"OpenSearch did not return a monitor ID: {result}")
-    print(f"Created the malware-detection monitor (ID: {monitor_id}).")
-    return str(monitor_id)
+
+    removed = 0
+    for old_monitor in existing_monitors:
+        old_id = str(old_monitor["id"])
+        if old_id == new_monitor_id:
+            continue
+        api.request(
+            f"{MONITOR_ENDPOINT}/{urllib.parse.quote(old_id, safe='')}",
+            method="DELETE",
+        )
+        removed += 1
+
+    if removed:
+        print(
+            f"Recreated '{MONITOR_NAME}' (new ID: {new_monitor_id}) and removed "
+            f"{removed} previous monitor(s). The monitor ID and execution history "
+            "have been reset."
+        )
+    else:
+        print(f"Created the malware-detection monitor (ID: {new_monitor_id}).")
+    return new_monitor_id
 
 
 
@@ -736,10 +712,11 @@ def main() -> int:
         send_telegram_test(bot_token, chat_id, thread_id)
         print("Telegram test message delivered.")
 
-        # Detect an existing monitor conflict before changing the channel configuration.
-        existing_monitor = find_existing_monitor(api, CHANNEL_ID, chat_id, thread_id)
+        # Find all exact-name managed monitors. Reruns intentionally replace them,
+        # allowing a changed Telegram group/topic or stale destination to be corrected.
+        existing_monitors = find_existing_monitor(api, CHANNEL_ID, chat_id, thread_id)
         channel_id = configure_channel(api, bot_token)
-        configure_monitor(api, channel_id, chat_id, thread_id, existing_monitor)
+        configure_monitor(api, channel_id, chat_id, thread_id, existing_monitors)
 
         print("\nTelegram alerting setup completed.")
         print("OpenSearch Dashboard: Alerting > Monitors > VM Security Telegram Critical Alerts")
