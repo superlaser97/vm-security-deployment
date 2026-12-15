@@ -86,7 +86,7 @@ The endpoint scanner reads the YARA rule metadata field `severity` (or `risk`). 
 
 ## UniFi Cloud Gateway Ultra integration
 
-The optional UniFi integration uses project-local rule IDs `119000–120099`, installed by `manager-install.sh --unifi`. It receives UniFi CEF and hostapd events through the Wazuh 4.x remote syslog listener. The allowed source address must be explicitly supplied with `--unifi-allowed-ip`.
+The optional UniFi integration uses project-local rule IDs `119000–119099`, installed by `manager-install.sh --unifi`. It receives UniFi CEF and hostapd events through the Wazuh 4.x remote syslog listener. The allowed source address must be explicitly supplied with `--unifi-allowed-ip`.
 
 | Rule ID | Alert level | Detection |
 |---:|---:|---|
