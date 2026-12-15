@@ -29,36 +29,45 @@ The change affects alerts generated after the Manager loads the override. Existi
 
 | Rule ID | Alert level | Detection |
 |---:|---:|---|
-| 100500 | 12 | ClamAV detected malware. |
-| 100501 | 12 | YARA rule matched a file. |
-| 100502 | 8 | Scanner or integration error. |
-| 100510 | 8 | Auditd identity/account configuration changed. |
-| 100511 | 10 | Sudo privilege configuration changed. |
-| 100512 | 8 | SSH server configuration changed. |
+| 100500 | 15 | ClamAV detected malware. |
+| 100501 | 15 | YARA rule matched a file. |
+| 100502 | 11 | Scanner or integration error. |
+| 100510 | 4 | Auditd identity/account configuration changed. |
+| 100511 | 7 | Sudo privilege configuration changed. |
+| 100512 | 4 | SSH server configuration changed. |
 | 100513 | 7 | Cron configuration changed. |
-| 100599 | 3 | Synthetic endpoint-to-Wazuh integration test event. |
+| 100599 | 1 | Synthetic endpoint-to-Wazuh integration test event. |
 
 The Auditd rules use Wazuh's native Auditd decoder and standard grouped Auditd rule `80700`; this project does not install a custom Auditd decoder.
 
 ## Optional enhanced Auditd rules
 
+Alert levels in this profile are graded within the **Medium (`4–7`)** tier using the following classification:
+
+| Wazuh Level | Classification |
+|---:|---|
+| `4` | Read-only discovery or low-friction signals with high benign noise. |
+| `5` | Config or command activity that happens routinely during patching, orchestration, or normal ops. |
+| `6` | High-impact persistence or kernel/access-control changes that shouldn't happen casually. |
+| `7` | Top of the Medium ceiling, rare, high-signal rootkit primitives or defense-evasion actions that should immediately feed escalation rules. |
+
 These rules are enabled by `ENABLE_AUDITD_ENHANCED_PROFILE=true` in both endpoint `config/deployment.conf` and Manager `wazuh-manager/profiles.conf`.
 
 | Rule ID | Alert level | Detection |
 |---:|---:|---|
-| 110100 | 10 | Shell startup persistence file changed. |
-| 110101 | 10 | SSH directory or authorised-key material changed. |
-| 110102 | 9 | Systemd unit or service persistence configuration changed. |
-| 110103 | 12 | Dynamic-loader configuration changed. |
-| 110104 | 10 | Audit policy or Auditd configuration changed. |
-| 110105 | 8 | Host firewall configuration changed. |
-| 110106 | 9 | Kernel module or sysctl configuration changed. |
-| 110110 | 10 | `chattr` executed. |
-| 110111 | 10 | `debugfs` executed. |
-| 110112 | 5 | `getcap` executed. |
-| 110113 | 8 | Host firewall management command executed. |
-| 110114 | 9 | Kernel module management command executed. |
-| 110115 | 10 | SELinux enforcement mode command executed. |
+| 110100 | 6 | Shell startup persistence file changed. |
+| 110101 | 6 | SSH directory or authorised-key material changed. |
+| 110102 | 5 | Systemd unit or service persistence configuration changed. |
+| 110103 | 7 | Dynamic-loader configuration changed. |
+| 110104 | 7 | Audit policy or Auditd configuration changed. |
+| 110105 | 5 | Host firewall configuration changed. |
+| 110106 | 6 | Kernel module or sysctl configuration changed. |
+| 110110 | 6 | `chattr` executed. |
+| 110111 | 7 | `debugfs` executed. |
+| 110112 | 4 | `getcap` executed. |
+| 110113 | 5 | Host firewall management command executed. |
+| 110114 | 6 | Kernel module management command executed. |
+| 110115 | 7 | SELinux enforcement mode command executed. |
 
 These are targeted watches, not a complete activity audit. Some monitored administrative actions are legitimate; tune and investigate alerts in the context of approved change activity. The endpoint profile does not enable system-wide `execve` auditing and does not clear pre-existing Auditd rules.
 
