@@ -9,6 +9,8 @@ MANAGER = ROOT / "wazuh-manager"
 XML_FILES = [
     MANAGER / "agent.conf",
     MANAGER / "linux_security_rules.xml",
+    MANAGER / "unifi_decoders.xml",
+    MANAGER / "unifi_rules.xml",
     *sorted((MANAGER / "profiles").glob("*.xml")),
 ]
 
@@ -68,6 +70,9 @@ expected_levels = {
     "110100": 6, "110101": 6, "110102": 5, "110103": 7, "110104": 7,
     "110105": 5, "110106": 6, "110110": 6, "110111": 7, "110112": 4,
     "110113": 5, "110114": 6, "110115": 7,
+    "120000": 0, "120001": 5, "120002": 7, "120003": 12, "120004": 13,
+    "120005": 7, "120006": 8, "120007": 8, "120009": 3, "120010": 3,
+    "120011": 8, "120012": 10, "120013": 3, "120014": 3,
 }
 for rule_id, expected_level in expected_levels.items():
     rule = rule_elements.get(rule_id)
