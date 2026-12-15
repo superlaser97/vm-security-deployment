@@ -53,14 +53,6 @@ Alert levels in this profile are graded within the **Medium (`4–7`)** tier usi
 
 These rules are enabled by `ENABLE_AUDITD_ENHANCED_PROFILE=true` in both endpoint `config/deployment.conf` and Manager `wazuh-manager/profiles.conf`.
 
-Alert levels in this profile are graded within the **Medium (`4–7`)** tier using the following classification:
-
-| Wazuh Level | Classification |
-|---:|---|
-| `4` | Read-only discovery or low-friction signals with high benign noise. |
-| `5` | Config or command activity that happens routinely during patching, orchestration, or normal ops. |
-| `6` | High-impact persistence or kernel/access-control changes that shouldn't happen casually. |
-| `7` | Top of the Medium ceiling, rare, high-signal rootkit primitives or defense-evasion actions that should immediately feed escalation rules. |
 
 | Rule ID | Alert level | Detection |
 |---:|---:|---|
