@@ -35,6 +35,8 @@ assert 'auditd.conf.original' in uninstall
 assert 'cmp -s "$original_auditd_conf" "$local_auditd_conf"' in uninstall
 assert 'backup retained at $original_auditd_conf' in uninstall
 assert 'Restored the original Auditd configuration and verified the service restart' in uninstall
+assert 'KEEP_STATE_DIR=true' in uninstall
+assert uninstall.index('if [[ -f "$STATE_DIR/auditd.conf.original" ]]') < uninstall.index('remove_tree "$STATE_DIR"')
 
 assert 'AddDays(-90)' in windows
 assert 'deploy-*.log' in windows
