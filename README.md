@@ -50,9 +50,7 @@ Supported Linux releases: Ubuntu 22.04/24.04/26.04 LTS, Debian 12/13, Rocky Linu
 Open **Windows PowerShell as Administrator** on each Windows VM. Replace the example with the Manager or agent load-balancer address.
 
 ```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force
-$p="$env:TEMP\vm-security-install.ps1"
-Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/install.ps1" -OutFile $p
+Set-ExecutionPolicy Bypass -Scope Process -Force; $p="$env:TEMP\vm-security-install.ps1"; Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/install.ps1" -OutFile $p
 & $p -Manager "<WAZUH_MANAGER_IP_OR_DNS>"
 ```
 
@@ -76,9 +74,7 @@ The uninstaller previews the removal and requires confirmation (default No). It 
 **Windows — open PowerShell as Administrator:**
 
 ```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force
-$p="$env:TEMP\vm-security-uninstall.ps1"
-Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/uninstall.ps1" -OutFile $p
+Set-ExecutionPolicy Bypass -Scope Process -Force; $p="$env:TEMP\vm-security-uninstall.ps1"; Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/uninstall.ps1" -OutFile $p
 & $p
 ```
 
