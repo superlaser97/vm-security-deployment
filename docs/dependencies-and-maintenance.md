@@ -70,7 +70,7 @@ Get-MpComputerStatus
 
 ## Storage and retention
 
-The project applies bounded retention to its own endpoint and Manager-generated files. These defaults are starting points for test deployments; review them against operational, legal and audit requirements before production use.
+The project applies bounded retention to its own endpoint and Manager-generated files. These defaults are starting points for test deployments; review them against operational, legal and audit requirements before production use. The detailed scope, backup/rollback behaviour, inspection commands and validation evidence are documented in [Backup, Recovery and Retention](backup-and-retention.md).
 
 | Data | Default behavior | Notes |
 |---|---|---|
@@ -120,6 +120,8 @@ Removing an endpoint does not remove its entry or group configuration from the W
 Do not remove ClamAV, YARA, Auditd or the Wazuh Agent package manually if other services depend on them. Take a VM snapshot or ensure you have a rollback route before changing production settings.
 
 ## More detailed references
+
+- [Backup, recovery and retention](backup-and-retention.md) — detailed Manager backup/rollback, Linux Auditd restoration, Linux log rotation and Windows deployment-log retention behaviour.
 
 - [Detection profiles](detection-profiles.md) — what events are monitored.
 - [Rule reference](rule-reference.md) — project rule IDs and alert levels.
