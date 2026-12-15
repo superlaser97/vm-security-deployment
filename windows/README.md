@@ -24,7 +24,7 @@ Optional parameters: `-AgentGroup "GROUP"` and `-AgentName "NAME"`.
 
 The installer verifies the official Wazuh Agent MSI signature. It installs the Agent if missing or upgrades it if present. Existing `ossec.conf` and `client.keys` are preserved during an in-place upgrade.
 
-It collects Microsoft Defender events, selected file/registry changes and software inventory. It does not install another antivirus or override Defender, Group Policy or MDM settings.
+Windows protection uses Microsoft Defender Antivirus. This deployment does not install ClamAV, Sysmon or another third-party antivirus. It collects Microsoft Defender events, selected file/registry changes and software inventory without overriding Defender, Group Policy or MDM settings.
 
 ## Verify
 
