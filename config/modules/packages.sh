@@ -76,12 +76,18 @@ install_base_packages() {
   command -v flock >/dev/null 2>&1 || die "flock not found; util-linux is required"
 
   # Refresh only packages managed by this deployment; do not run a blanket OS upgrade.
-  local -a managed_packages=()
+  local -a managed_packages=() installed_managed_packages=()
+  local package
   case "$OS_ID" in
     ubuntu|debian)
       managed_packages=(ca-certificates curl gnupg cron auditd audispd-plugins clamav clamav-freshclam yara python3 util-linux logrotate)
       apt-get update
-      DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade "${managed_packages[@]}"
+      for package in "${managed_packages[@]}"; do
+        package_is_installed "$package" && installed_managed_packages+=("$package")
+      done
+      if (( ${#installed_managed_packages[@]} > 0 )); then
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade "${installed_managed_packages[@]}"
+      fi
       ;;
     rocky|rhel|fedora)
       managed_packages=(ca-certificates curl gnupg2 audit cronie python3 util-linux logrotate clamav clamd yara)
@@ -90,7 +96,12 @@ install_base_packages() {
       else
         managed_packages+=(clamav-update)
       fi
-      dnf upgrade -y "${managed_packages[@]}" || log "WARNING: One or more optional managed packages could not be upgraded; review package-manager output."
+      for package in "${managed_packages[@]}"; do
+        package_is_installed "$package" && installed_managed_packages+=("$package")
+      done
+      if (( ${#installed_managed_packages[@]} > 0 )); then
+        dnf upgrade -y "${installed_managed_packages[@]}" || log "WARNING: One or more managed packages could not be upgraded; review package-manager output."
+      fi
       ;;
   esac
 }
