@@ -1,55 +1,67 @@
 #!/usr/bin/env bash
-# Remove this project's Linux endpoint configuration.
+# Remove components and configuration installed by VM Security Deployment.
 set -Eeuo pipefail
 umask 027
 
-REMOVE_AGENT=false
-REMOVE_LOGS=false
+ASSUME_YES=false
+STATE_DIR="/var/lib/linux-security-deployment"
+PACKAGE_STATE="$STATE_DIR/installed-packages"
 
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
 usage() {
   cat <<'USAGE'
 Usage:
-  curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/uninstall.sh | sudo bash -s --
+  curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/uninstall.sh -o uninstall.sh
+  sudo bash uninstall.sh
 
 Options:
-  --remove-wazuh-agent  Also uninstall the Wazuh Agent package.
-  --remove-logs         Also delete /var/log/linux-security and its contents.
-  -h, --help            Show this help.
+  -y, --yes  Skip the confirmation prompt.
+  -h, --help Show this help.
 
-By default, this removes this project's scan schedule, scanner files and
-Auditd rules. It keeps Wazuh Agent, ClamAV, YARA, Auditd, system packages,
-Wazuh repository settings, and existing security logs.
+The uninstaller removes project files, schedules, Auditd rules, logs, and
+packages recorded as newly installed by this project. Packages already present
+before deployment are retained. Wazuh Manager-side records and groups are not changed.
 USAGE
 }
 while (($#)); do
   case "$1" in
-    --remove-wazuh-agent) REMOVE_AGENT=true; shift ;;
-    --remove-logs) REMOVE_LOGS=true; shift ;;
+    -y|--yes) ASSUME_YES=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) fail "Unknown option: $1" ;;
   esac
 done
-
 [[ $EUID -eq 0 ]] || fail "Run as root, for example using sudo bash."
+
+cat <<'SUMMARY'
+This removes VM Security Deployment endpoint files, schedules, Auditd rules,
+security/deployment logs, and packages recorded as installed by this project.
+Wazuh Agent is removed only if it was originally installed by this installer.
+Packages that pre-dated the project installation are retained.
+SUMMARY
+if [[ -s "$PACKAGE_STATE" ]]; then
+  printf 'Recorded packages to remove: '
+  tr '\n' ' ' < "$PACKAGE_STATE"
+  printf '\n'
+else
+  printf '%s\n' 'No package ownership records found; no OS packages will be removed.'
+fi
+printf '%s' 'Continue? [y/N] '
+if [[ "$ASSUME_YES" != true ]]; then
+  [[ -r /dev/tty ]] || { log "No interactive terminal. Re-run with --yes to confirm."; exit 1; }
+  IFS= read -r answer < /dev/tty || answer=""
+  [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]] || { log "Cancelled. No changes made."; exit 0; }
+fi
 
 remove_file() {
   local path="$1"
-  if [[ -f "$path" || -L "$path" ]]; then
-    rm -f -- "$path"
-    log "Removed $path"
-  fi
+  if [[ -f "$path" || -L "$path" ]]; then rm -f -- "$path"; log "Removed $path"; fi
 }
 remove_tree() {
   local path="$1"
-  if [[ -d "$path" ]]; then
-    rm -rf -- "$path"
-    log "Removed $path"
-  fi
+  if [[ -d "$path" ]]; then rm -rf -- "$path"; log "Removed $path"; fi
 }
 
-# These names are reserved for this project.
 remove_file /etc/cron.d/linux-security-daily-scan
 remove_file /etc/cron.d/clamav-freshclam-update
 remove_file /etc/logrotate.d/linux-security
@@ -61,40 +73,36 @@ remove_file /opt/linux-security/bin/daily-scan.sh
 remove_file /opt/linux-security/bin/security_scan.py
 
 if command -v augenrules >/dev/null 2>&1 && command -v auditctl >/dev/null 2>&1; then
-  if augenrules --load; then
-    log "Reloaded remaining Auditd rules."
+  if augenrules --load; then log "Reloaded remaining Auditd rules."; else log "WARNING: Remaining Auditd rules could not be reloaded; a planned reboot may be required."; fi
+fi
+
+if [[ -s "$PACKAGE_STATE" ]]; then
+  # The state file is generated from validated package-manager package names.
+  if command -v apt-get >/dev/null 2>&1; then
+    xargs -r apt-get remove -y < "$PACKAGE_STATE"
+  elif command -v dnf >/dev/null 2>&1; then
+    xargs -r dnf remove -y < "$PACKAGE_STATE"
+  elif command -v yum >/dev/null 2>&1; then
+    xargs -r yum remove -y < "$PACKAGE_STATE"
   else
-    log "WARNING: Auditd rules could not be reloaded. Existing immutable Auditd policy may require a planned reboot."
+    log "WARNING: Unsupported package manager; recorded packages were not removed."
   fi
 fi
 
-if [[ "$REMOVE_AGENT" == true ]]; then
-  if systemctl list-unit-files wazuh-agent.service --no-legend 2>/dev/null | grep -q wazuh-agent; then
-    systemctl disable --now wazuh-agent || log "WARNING: Could not stop or disable wazuh-agent."
-  fi
-  if command -v dpkg-query >/dev/null 2>&1 && dpkg-query -W wazuh-agent >/dev/null 2>&1; then
-    if apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark unhold wazuh-agent >/dev/null; fi
-    apt-get remove -y wazuh-agent
-  elif command -v rpm >/dev/null 2>&1 && rpm -q wazuh-agent >/dev/null 2>&1; then
-    if command -v dnf >/dev/null 2>&1; then dnf remove -y wazuh-agent; else yum remove -y wazuh-agent; fi
-  else
-    log "Wazuh Agent package not found; nothing to remove."
-  fi
-  log "Wazuh Agent removal requested. Remove the disconnected endpoint entry from the Wazuh Manager when appropriate."
-else
-  log "Wazuh Agent retained. Use --remove-wazuh-agent to uninstall it."
-fi
+remove_tree /var/log/linux-security
+remove_tree /var/log/linux-security-deployment
+remove_file /var/log/clamav/daily-scan.log
+remove_file /var/log/clamav/freshclam-update.log
+remove_file /var/log/yara/daily-scan.log
+remove_tree /opt/linux-security
+remove_tree /etc/linux-security
 
-if [[ "$REMOVE_LOGS" == true ]]; then
-  remove_tree /var/log/linux-security
-  remove_tree /var/log/linux-security-deployment
-  remove_file /var/log/clamav/daily-scan.log
-  remove_file /var/log/clamav/freshclam-update.log
-  remove_file /var/log/yara/daily-scan.log
-else
-  log "Security logs retained under /var/log/linux-security."
+if grep -Fxq wazuh-agent "$PACKAGE_STATE" 2>/dev/null; then
+  remove_file /etc/apt/sources.list.d/wazuh.list
+  remove_file /usr/share/keyrings/wazuh.gpg
+  remove_file /etc/yum.repos.d/wazuh.repo
+  remove_file /etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH
 fi
-
+remove_tree "$STATE_DIR"
 rmdir /etc/linux-security /opt/linux-security/bin /opt/linux-security 2>/dev/null || true
-log "Linux project configuration removal completed."
-log "ClamAV, FreshClam, YARA, Auditd and other OS dependencies were retained to avoid removing software that may be used elsewhere."
+log "Linux endpoint uninstall completed. Manager-side endpoint records and groups were not changed."
