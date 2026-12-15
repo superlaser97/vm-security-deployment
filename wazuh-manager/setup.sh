@@ -33,7 +33,7 @@ Options:
   --unifi               Install UniFi syslog integration (requires --unifi-allowed-ip).
   --unifi-allowed-ip IP Gateway source IP/CIDR permitted to send syslog.
   --unifi-port PORT     Syslog port (default: 514).
-  --unifi-protocol      Syslog transport: udp or tcp (default: udp).
+  --unifi-protocol udp|tcp Syslog transport (default: udp).
   -h, --help            Show this help.
 USAGE
 }
