@@ -85,9 +85,11 @@ function Resolve-Manager {
 function Get-LatestWazuhAgentVersion {
   $index = Invoke-WebRequest -Uri "https://packages.wazuh.com/4.x/windows/" -UseBasicParsing
   $matches = [regex]::Matches($index.Content, 'wazuh-agent-(4\.\d+\.\d+-\d+)\.msi')
-  $versions = @($matches | ForEach-Object { [version](($_.Groups[1].Value -replace '-', '.')) } | Sort-Object -Descending)
+  $versions = @($matches | ForEach-Object {
+    [pscustomobject]@{ Raw = $_.Groups[1].Value; Sort = [version](($_.Groups[1].Value -replace '-', '.')) }
+  } | Sort-Object -Property Sort -Descending)
   if (-not $versions -or $versions.Count -eq 0) { throw "Could not discover the latest Wazuh 4.x Windows Agent MSI from the official package index." }
-  return (($versions[0].ToString() -replace '\.', '-', 0))
+  return $versions[0].Raw
 }
 function Install-WazuhAgent {
   $service = Get-Service -Name $AgentService -ErrorAction SilentlyContinue
