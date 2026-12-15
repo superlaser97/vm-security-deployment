@@ -25,6 +25,7 @@ log() { printf '[%s] %s\n' "$(date -Is)" "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
 cleanup() { [[ -z "$TMP_AGENT" ]] || rm -f "$TMP_AGENT"; }
 trap cleanup EXIT
+source "$BASE_DIR/backup-retention.sh"
 
 [[ $EUID -eq 0 ]] || fail "Run as root."
 [[ -x "${MANAGER_HOME}/bin/verify-agent-conf" ]] || fail "Wazuh Manager tools not found."
@@ -212,3 +213,4 @@ fi
 
 log "Manager profiles, shared agent.conf, and rule assertions applied successfully."
 log "Backup of previous managed files: $BACKUP_DIR"
+prune_manager_backups "$MANAGER_HOME" 10
