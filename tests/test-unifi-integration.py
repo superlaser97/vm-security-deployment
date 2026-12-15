@@ -16,6 +16,7 @@ assert len(ids) == len(set(ids)), "Duplicate UniFi rule IDs"
 assert all(119000 <= int(i) <= 119099 for i in ids), "UniFi IDs must remain in reserved project range"
 assert "--allowed-ip" in installer and "<allowed-ips>" in installer
 assert "wazuh-analysisd" in installer and "systemctl restart wazuh-manager" in installer
+assert "systemctl start wazuh-manager" in installer
 assert "--unifi-allowed-ip" in setup and "install-unifi.sh" in setup
 assert "UniFi Cloud Gateway Ultra" in reference
 assert "12–15" in reference
