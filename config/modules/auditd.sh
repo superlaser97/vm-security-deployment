@@ -1,5 +1,74 @@
+configure_auditd_retention() {
+  local auditd_conf="/etc/audit/auditd.conf"
+  local state_dir="/var/lib/linux-security-deployment"
+  local original_conf="$state_dir/auditd.conf.original"
+  [[ -f "$auditd_conf" && ! -L "$auditd_conf" ]] || die "Auditd configuration is missing or is not a regular file: $auditd_conf"
+  install -d -m 0750 "$state_dir"
+  if [[ ! -e "$original_conf" ]]; then
+    cp -a "$auditd_conf" "$original_conf"
+    chmod 0600 "$original_conf"
+  fi
+
+  local retention_result
+  retention_result="$(python3 - "$auditd_conf" <<'PY'
+import os, re, stat, sys, tempfile
+from pathlib import Path
+
+path = Path(sys.argv[1])
+settings = {
+    "max_log_file": "50",
+    "num_logs": "10",
+    "max_log_file_action": "ROTATE",
+}
+original = path.stat()
+lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+seen = set()
+output = []
+changed = False
+for line in lines:
+    match = re.match(r"^\s*(max_log_file|num_logs|max_log_file_action)\s*=", line)
+    if not match:
+        output.append(line)
+        continue
+    key = match.group(1)
+    if key in seen:
+        changed = True
+        continue
+    seen.add(key)
+    replacement = f"{key} = {settings[key]}\n"
+    output.append(replacement)
+    if line.rstrip("\r\n") != replacement.rstrip("\n"):
+        changed = True
+for key, value in settings.items():
+    if key not in seen:
+        output.append(f"{key} = {value}\n")
+        changed = True
+if changed:
+    fd, temporary = tempfile.mkstemp(prefix=".auditd.conf.", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.writelines(output)
+        os.chmod(temporary, stat.S_IMODE(original.st_mode))
+        os.chown(temporary, original.st_uid, original.st_gid)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+print("changed" if changed else "unchanged")
+PY
+)"
+  if [[ "$retention_result" == "changed" ]]; then
+    log "Applied bounded Auditd retention (50 MiB per file, 10 rotated files); restarting Auditd to load auditd.conf."
+    systemctl restart auditd || die "Auditd could not restart after applying its retention settings."
+    systemctl is-active --quiet auditd || die "Auditd is not active after its retention configuration was applied."
+  else
+    log "Auditd retention settings are already current; restart skipped."
+  fi
+}
+
 configure_auditd() {
   log "Ensuring baseline and selected enhanced Auditd rules are configured"
+  configure_auditd_retention
   install -d -m 0750 /etc/audit/rules.d
   local rules_changed=false active_rules expected_key
 
