@@ -98,10 +98,6 @@ remove_tree /opt/linux-security
 remove_tree /etc/linux-security
 
 if grep -Fxq wazuh-agent "$PACKAGE_STATE" 2>/dev/null; then
-  remove_file /etc/apt/sources.list.d/wazuh.list
-  remove_file /usr/share/keyrings/wazuh.gpg
-  remove_file /etc/yum.repos.d/wazuh.repo
-  remove_file /etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH
 fi
 remove_tree "$STATE_DIR"
 rmdir /etc/linux-security /opt/linux-security/bin /opt/linux-security 2>/dev/null || true
