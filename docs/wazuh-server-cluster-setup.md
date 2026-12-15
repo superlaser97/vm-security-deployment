@@ -1,47 +1,37 @@
 # Wazuh Manager and Cluster Notes
 
-This is an optional reference for administrators. **You do not need to build a Wazuh cluster to use this project.** The endpoint package requires an existing Wazuh Manager that can receive agent connections.
+You do not need to build a cluster to use this project. You need an existing Wazuh Manager that can receive Agent connections.
 
-## What is outside this project?
+## What this project does not manage
 
-This repository does not install or manage:
+- Wazuh Manager master/worker cluster
+- Wazuh Indexer or its cluster
+- Wazuh Dashboard
+- Agent-facing load balancer
 
-- Wazuh Manager or its master/worker cluster.
-- Wazuh Indexer or its cluster.
-- Wazuh Dashboard.
-- The agent-facing load balancer.
+Use the [official Wazuh installation guide](https://documentation.wazuh.com/current/installation-guide/index.html) to install or maintain these services.
 
-Use the [official Wazuh installation documentation](https://documentation.wazuh.com/current/installation-guide/index.html) to build or maintain those services.
+## Existing cluster
 
-## If you already have a Wazuh cluster
-
-Run the one-line Manager setup on the **Wazuh Manager master only**:
+Run the project Manager setup on the **master only**:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh | sudo bash -s --
+curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/manager-install.sh -o manager-install.sh
+sudo bash manager-install.sh
 ```
 
-The setup creates or checks the Linux and Windows endpoint groups, applies this project's Linux custom rules, and installs the platform-specific shared Agent configuration. Wazuh synchronises shared configuration from the master to the workers. Do not manually copy the same shared files to every worker.
+Wazuh synchronises shared Agent group configuration to workers. Do not copy the same shared files to each worker manually.
 
-The Manager setup does not install, upgrade or reconfigure the Manager, Indexer or Dashboard.
+## Network
 
-## Network access
+Endpoints must reach the configured Manager or agent load balancer on the ports used by your deployment. Common defaults are TCP 1514 (Agent communication) and TCP 1515 (enrollment); verify your actual configuration.
 
-Make sure endpoints can reach the Manager or the configured agent load balancer using the ports required by your Wazuh deployment. The standard Agent reporting and enrollment ports are commonly TCP 1514 and TCP 1515; verify the actual ports and network policy in your environment.
+## Verify
 
-In a cluster, use the address configured for agents (normally the load balancer or designated agent-facing endpoint), not an arbitrary worker node.
+1. Confirm the Manager is active and both endpoint groups exist.
+2. Confirm the project rules are installed.
+3. Enrol one test Linux endpoint and one Windows endpoint.
+4. Confirm both are connected and receive the expected group configuration.
+5. Generate a controlled test event and check that it appears in Wazuh.
 
-## Verification
-
-After setup:
-
-1. Check that Wazuh Manager is active.
-2. Confirm the Linux and Windows groups exist.
-3. Confirm the project rules are installed under the Manager rules directory.
-4. Enroll one test Linux endpoint and one test Windows endpoint.
-5. Confirm each endpoint is connected and receiving its group configuration.
-6. Generate a controlled test event and check that it appears in Wazuh.
-
-If the Manager is part of a cluster, confirm the configuration has synchronised to workers.
-
-For endpoint installation commands, use the main [README](../README.md). For project rule IDs, see the [rule reference](rule-reference.md).
+See the [main README](../README.md) for endpoint installation.
