@@ -77,7 +77,7 @@ The project applies bounded retention to its own endpoint and Manager-generated 
 | Linux scanner and cron logs | Weekly rotation, 8 compressed rotations | Includes the FreshClam fallback updater log. |
 | Linux detection event JSON | Weekly rotation, 12 compressed rotations | Wazuh log collection reads this file; rotation uses copy-truncate. |
 | Auditd | 50 MiB per file, 10 rotated files, rotate action | Approximate upper bound is 500 MiB per endpoint, excluding small metadata/temporary overhead. The installer saves the original `/etc/audit/auditd.conf` in `/var/lib/linux-security-deployment/auditd.conf.original`; uninstall restores it. Existing space-left and action settings are not changed. |
-| Windows project deployment logs | 90 days | Only old `deploy-*.log` files in `C:\\ProgramData\\VMSecurity\\logs` are pruned during a deployment run. |
+| Windows project deployment logs | 90 days | Only old `deploy-*.log` files in `C:\\ProgramData\VMSecurity\\logs` are pruned during a deployment run. |
 | Manager configuration backups | Latest 10 timestamped project backup directories | Only directories matching the project's timestamp-PID naming convention are pruned. Other files and directories are left untouched. |
 | Wazuh Indexer alerts, inventory and vulnerability state | No policy installed by this project | Configure Index State Management separately after choosing retention requirements. |
 
@@ -99,7 +99,7 @@ sudo grep -E '^(max_log_file|num_logs|max_log_file_action|space_left_action|admi
 Windows (Administrator PowerShell):
 
 ```powershell
-$paths = @("${env:ProgramFiles(x86)}\\ossec-agent", "${env:ProgramData}\\VMSecurity")
+$paths = @("${env:ProgramFiles(x86)}\ossec-agent", "${env:ProgramData}\VMSecurity")
 foreach ($path in $paths) {
   if (Test-Path $path) {
     $bytes = (Get-ChildItem $path -File -Recurse -Force -ErrorAction SilentlyContinue |
