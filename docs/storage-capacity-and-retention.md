@@ -82,7 +82,7 @@ Do not add the Manager's vulnerability feed allowance to the Indexer estimate; t
 
 ## 3. Project endpoint retention defaults
 
-The endpoint and Manager controls applied by this repository are documented in [Dependencies and Maintenance](dependencies-and-maintenance.md):
+The endpoint and Manager controls applied by this repository are documented in [Dependencies and Maintenance](dependencies-and-maintenance.md) and the detailed [Backup, Recovery and Retention](backup-and-retention.md) guide:
 
 - Linux operational logs: 8 weekly rotations.
 - Linux detection event JSON: 12 weekly rotations.
