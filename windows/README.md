@@ -14,7 +14,7 @@ The VM needs network access to the Manager for Agent reporting and enrollment, a
 
 ## Install
 
-Replace the example address with the Manager or agent load-balancer DNS name/IP. Run this as one command in Administrator PowerShell:
+Replace the example address with the Manager or agent load-balancer DNS name/IP. Run these commands in Administrator PowerShell:
 
 ```powershell
 Set-ExecutionPolicy Bypass -Scope Process -Force
