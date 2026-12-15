@@ -55,13 +55,6 @@
     <group>unifi,maintenance,</group>
   </rule>
 
-  <rule id="120008" level="8">
-    <if_sid>120000</if_sid>
-    <field name="event_id">544</field>
-    <match>failed</match>
-    <description>UniFi administrator authentication failure</description>
-    <group>unifi,authentication,</group>
-  </rule>
 
   <rule id="120009" level="3">
     <if_sid>120000</if_sid>
