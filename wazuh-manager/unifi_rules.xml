@@ -16,7 +16,7 @@
 
   <rule id="119002" level="7">
     <if_sid>119000</if_sid>
-    <field name="type">Config\s\w+</field>
+    <field name="event_id">546</field>
     <description>UniFi configuration changed by $(uni_changeagent) in $(uni_changedsection)</description>
     <group>unifi,configuration_change,</group>
   </rule>
