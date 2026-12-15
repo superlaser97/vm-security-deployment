@@ -188,8 +188,6 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890", "456")
         hit = {
             "_id": "existing-monitor-id",
-            "_seq_no": 7,
-            "_primary_term": 2,
             "_source": {"monitor": monitor},
         }
         api = Mock()
@@ -199,72 +197,64 @@ class TelegramAlertingConfigTests(unittest.TestCase):
             api, MODULE.CHANNEL_ID, "-1001234567890", "456"
         )
 
-        self.assertEqual(existing["id"], "existing-monitor-id")
-        self.assertEqual(existing["seq_no"], 7)
-        self.assertEqual(existing["primary_term"], 2)
-        self.assertEqual(existing["source"]["name"], MODULE.MONITOR_NAME)
+        self.assertEqual(existing, [{"id": "existing-monitor-id"}])
 
-    def test_existing_monitor_is_updated_when_old_severity_filter_is_present(self) -> None:
+    def test_existing_monitor_search_result_supports_direct_monitor_document(self) -> None:
         monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890", "456")
-        monitor["inputs"][0]["search"]["query"]["query"]["bool"]["filter"][1] = {
-            "range": {"rule.level": {"gte": 12}}
-        }
-        monitor["triggers"][0]["id"] = "existing-trigger-id"
-        monitor["triggers"][0]["actions"][0]["id"] = "existing-action-id"
-        existing = {
-            "id": "existing-monitor-id",
-            "seq_no": 9,
-            "primary_term": 3,
-            "source": monitor,
-        }
+        hit = {"_id": "existing-monitor-id", "_source": monitor}
         api = Mock()
+        api.request.return_value = {"hits": {"hits": [hit]}}
+
+        existing = MODULE.find_existing_monitor(
+            api, MODULE.CHANNEL_ID, "-1001234567890", "456"
+        )
+
+        self.assertEqual(existing, [{"id": "existing-monitor-id"}])
+
+    def test_existing_monitor_with_old_filter_is_replaced_after_new_monitor_creation(self) -> None:
+        existing = [{"id": "existing-monitor-id"}]
+        api = Mock()
+        api.request.side_effect = [{"_id": "new-monitor-id"}, {}]
 
         result = MODULE.configure_monitor(
             api,
             MODULE.CHANNEL_ID,
             "-1001234567890",
             "456",
-            existing_monitor=existing,
+            existing_monitors=existing,
         )
 
-        self.assertEqual(result, "existing-monitor-id")
-        api.request.assert_called_once()
-        call = api.request.call_args
+        self.assertEqual(result, "new-monitor-id")
+        self.assertEqual(api.request.call_count, 2)
+        create_call, delete_call = api.request.call_args_list
+        self.assertEqual(create_call.args[0], MODULE.MONITOR_ENDPOINT)
+        self.assertEqual(create_call.kwargs["method"], "POST")
         self.assertEqual(
-            call.args[0],
-            f"{MODULE.MONITOR_ENDPOINT}/existing-monitor-id?if_seq_no=9&if_primary_term=3",
+            create_call.kwargs["payload"],
+            MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890", "456"),
         )
-        self.assertEqual(call.kwargs["method"], "PUT")
-        payload = call.kwargs["payload"]
         self.assertEqual(
-            payload["inputs"][0]["search"]["query"]["query"]["bool"]["filter"][1],
-            MODULE.build_notification_filter(),
+            delete_call.args[0], f"{MODULE.MONITOR_ENDPOINT}/existing-monitor-id"
         )
-        self.assertEqual(payload["triggers"][0]["id"], "existing-trigger-id")
-        self.assertEqual(
-            payload["triggers"][0]["actions"][0]["id"], "existing-action-id"
-        )
+        self.assertEqual(delete_call.kwargs["method"], "DELETE")
 
-    def test_existing_monitor_with_current_filter_is_not_rewritten(self) -> None:
-        monitor = MODULE.build_monitor(MODULE.CHANNEL_ID, "-1001234567890", "456")
-        existing = {
-            "id": "existing-monitor-id",
-            "seq_no": 9,
-            "primary_term": 3,
-            "source": monitor,
-        }
+    def test_existing_monitor_with_current_filter_is_also_replaced(self) -> None:
+        existing = [{"id": "existing-monitor-id"}]
         api = Mock()
+        api.request.side_effect = [{"_id": "new-monitor-id"}, {}]
 
         result = MODULE.configure_monitor(
             api,
             MODULE.CHANNEL_ID,
             "-1001234567890",
             "456",
-            existing_monitor=existing,
+            existing_monitors=existing,
         )
 
-        self.assertEqual(result, "existing-monitor-id")
-        api.request.assert_not_called()
+        self.assertEqual(result, "new-monitor-id")
+        self.assertEqual(api.request.call_count, 2)
+        self.assertEqual(api.request.call_args_list[0].kwargs["method"], "POST")
+        self.assertEqual(api.request.call_args_list[1].kwargs["method"], "DELETE")
 
     def test_prompt_reads_from_inherited_terminal_stdin(self) -> None:
         fake_stdin = io.StringIO("\n")
