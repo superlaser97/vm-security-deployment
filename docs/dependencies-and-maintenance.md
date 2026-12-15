@@ -99,7 +99,7 @@ sudo grep -E '^(max_log_file|num_logs|max_log_file_action|space_left_action|admi
 Windows (Administrator PowerShell):
 
 ```powershell
-$paths = @("$env:ProgramFiles(x86)\\ossec-agent", "$env:ProgramData\\VMSecurity")
+$paths = @("${env:ProgramFiles(x86)}\\ossec-agent", "${env:ProgramData}\\VMSecurity")
 foreach ($path in $paths) {
   if (Test-Path $path) {
     $bytes = (Get-ChildItem $path -File -Recurse -Force -ErrorAction SilentlyContinue |
