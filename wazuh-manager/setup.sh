@@ -79,6 +79,7 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
+source "$BASE_DIR/backup-retention.sh"
 [[ -x "$AGENT_GROUPS" && -x "$VERIFY_CONF" && -x "$ANALYSISD" ]] || fail "Wazuh Manager tools were not found under $MANAGER_HOME. Install Wazuh Manager first."
 source "$BASE_DIR/group-utils.sh"
 
@@ -171,6 +172,7 @@ if [[ "$DO_TELEGRAM" == true ]]; then
   VMSEC_TELEGRAM_THREAD_ID="$TELEGRAM_THREAD_ID" \
     python3 "$BASE_DIR/setup-telegram-alerts.py"
 fi
+prune_manager_backups "$MANAGER_HOME" 10
 log "Manager setup completed."
 [[ "$DO_LINUX" != true ]] || log "Linux endpoints: use group '$LINUX_GROUP'."
 [[ "$DO_WINDOWS" != true ]] || log "Windows endpoints: use group '$WINDOWS_GROUP'."
