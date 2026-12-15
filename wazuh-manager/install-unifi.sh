@@ -133,6 +133,8 @@ if [[ "$CONFIG_CHANGED" == true || "$DECODER_CHANGED" == true || "$RULE_CHANGED"
     systemctl restart wazuh-manager || true
     fail "Manager restart failed; previous files restored."
   }
+elif ! systemctl is-active --quiet wazuh-manager; then
+  systemctl start wazuh-manager || fail "Could not start Wazuh Manager."
 fi
 systemctl is-active --quiet wazuh-manager || fail "Wazuh Manager is not active."
 log "UniFi integration installed. Syslog listener: $PROTOCOL/$PORT; allowed source: $ALLOWED_IP."
