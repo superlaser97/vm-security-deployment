@@ -31,12 +31,12 @@ The change affects alerts generated after the Manager loads the override. Existi
 |---:|---:|---|
 | 100500 | 15 | ClamAV detected malware. |
 | 100501 | 15 | YARA rule matched a file. |
-| 100502 | 8 | Scanner or integration error. |
-| 100510 | 8 | Auditd identity/account configuration changed. |
-| 100511 | 10 | Sudo privilege configuration changed. |
-| 100512 | 8 | SSH server configuration changed. |
+| 100502 | 11 | Scanner or integration error. |
+| 100510 | 4 | Auditd identity/account configuration changed. |
+| 100511 | 7 | Sudo privilege configuration changed. |
+| 100512 | 4 | SSH server configuration changed. |
 | 100513 | 7 | Cron configuration changed. |
-| 100599 | 3 | Synthetic endpoint-to-Wazuh integration test event. |
+| 100599 | 1 | Synthetic endpoint-to-Wazuh integration test event. |
 
 The Auditd rules use Wazuh's native Auditd decoder and standard grouped Auditd rule `80700`; this project does not install a custom Auditd decoder.
 
