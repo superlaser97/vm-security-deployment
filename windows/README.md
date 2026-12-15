@@ -14,10 +14,11 @@ The VM needs network access to the Manager for Agent reporting and enrollment, a
 
 ## Install
 
-Replace the example address with the Manager or agent load-balancer DNS name/IP. Run this as one command in Administrator PowerShell:
+Replace the example address with the Manager or agent load-balancer DNS name/IP. Run these commands in Administrator PowerShell:
 
 ```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; $p="$env:TEMP\vm-security-install.ps1"; Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/install.ps1" -OutFile $p; & $p -Manager "<WAZUH_MANAGER_IP_OR_DNS>"
+Set-ExecutionPolicy Bypass -Scope Process -Force; $p="$env:TEMP\vm-security-install.ps1"; Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/install.ps1" -OutFile $p
+& $p -Manager "<WAZUH_MANAGER_IP_OR_DNS>"
 ```
 
 To use a different Agent group or name, add -AgentGroup "GROUP" or -AgentName "NAME" to the end of the command.
@@ -26,8 +27,8 @@ The installer:
 
 1. Checks that Windows and Microsoft Defender are available.
 2. Downloads the official Wazuh Agent installer and checks its digital signature.
-3. Installs the Agent if it is not already installed.
-4. Connects it to the Manager and starts the Agent service.
+3. Installs the Agent if it is not already installed, or upgrades it to the latest available 4.x version if present.
+4. Preserves existing `ossec.conf` and `client.keys` during an in-place upgrade, and does not silently change Manager enrollment.
 
 It does not install ClamAV, Sysmon or another antivirus. It does not turn off or override Defender, third-party antivirus, Group Policy or MDM settings.
 
@@ -55,10 +56,11 @@ In Wazuh, confirm the endpoint is connected and belongs to the expected group. D
 Open Administrator PowerShell and run:
 
 ```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; $p="$env:TEMP\vm-security-uninstall.ps1"; Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/uninstall.ps1" -OutFile $p; & $p
+Set-ExecutionPolicy Bypass -Scope Process -Force; $p="$env:TEMP\vm-security-uninstall.ps1"; Invoke-WebRequest "https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/windows/uninstall.ps1" -OutFile $p
+& $p
 ```
 
-This keeps the Wazuh Agent and local logs. To remove the Agent as well, append -RemoveWazuhAgent. To delete local deployment logs, append -RemoveLogs.
+The uninstaller shows a removal summary and requires confirmation (default No). It removes the Wazuh Agent only if this project originally installed it; pre-existing Agents are retained. Project deployment logs are removed after confirmation.
 
 Microsoft Defender and its settings are never removed or disabled by the uninstaller. Remove the disconnected endpoint entry from the Wazuh Manager when appropriate.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static validation for the one-command installers and endpoint uninstallers."""
+"""Static validation for two-step installers and confirmed endpoint uninstallers."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,15 +40,17 @@ for marker in ("/etc/cron.d/linux-security-daily-scan",
                "/etc/audit/rules.d/60-linux-security-enhanced.rules",
                "/opt/linux-security/bin/security_scan.py"):
     assert marker in linux_uninstall
-assert "--remove-wazuh-agent" in linux_uninstall
-assert "--remove-logs" in linux_uninstall
+assert "Continue? [y/N]" in linux_uninstall
+assert "installed-packages" in linux_uninstall
+assert "--yes" in linux_uninstall
 
 assert "windows/deploy.ps1" in windows_install
 assert "Invoke-WebRequest" in windows_install
 assert "& $TempScript" in windows_install
 assert "Get-AuthenticodeSignature" in windows_deploy
 assert "Get-MpComputerStatus" in windows_deploy
-assert "RemoveWazuhAgent" in windows_uninstall
+assert "wazuh-agent-installed-by-project" in windows_uninstall
+assert "Continue? [y/N]" in windows_uninstall
 assert "msiexec.exe" in windows_uninstall
 assert "Defender" in windows_uninstall
 
@@ -60,4 +62,7 @@ assert "install.sh -o install.sh" in linux_install
 assert "sudo bash install.sh [OPTIONS]" in linux_install
 assert "manager-install.sh -o manager-install.sh" in manager_bootstrap
 assert "sudo bash manager-install.sh [OPTIONS]" in manager_bootstrap
-print("PASS: two-step interactive installation and safe uninstall entry points are present.")
+assert "Get-LatestWazuhAgentVersion" in windows_deploy
+assert "client.keys" in windows_deploy
+assert "latest available 4.x" in readme
+print("PASS: two-step interactive installation, in-place Agent updates and confirmed uninstall entry points are present.")

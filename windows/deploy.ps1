@@ -10,7 +10,6 @@ param(
   [string]$Manager,
   [string]$AgentName = $env:COMPUTERNAME,
   [string]$AgentGroup = "windows-servers",
-  [string]$WazuhAgentVersion = "4.14.11-1",
   [switch]$InstallDefenderFeature,
   [switch]$RefreshDefenderSignatures,
   [switch]$SetDailyQuickScan,
@@ -82,9 +81,25 @@ function Resolve-Manager {
     throw "Invalid Manager address. Use a DNS name, IPv4 address or unbracketed IPv6 address."
   }
 }
+function Get-LatestWazuhAgentVersion {
+  $index = Invoke-WebRequest -Uri "https://packages.wazuh.com/4.x/windows/" -UseBasicParsing
+  $matches = [regex]::Matches($index.Content, 'wazuh-agent-(4\.\d+\.\d+-\d+)\.msi')
+  $versions = @($matches | ForEach-Object {
+    [pscustomobject]@{ Raw = $_.Groups[1].Value; Sort = [version](($_.Groups[1].Value -replace '-', '.')) }
+  } | Sort-Object -Property Sort -Descending)
+  if (-not $versions -or $versions.Count -eq 0) { throw "Could not discover the latest Wazuh 4.x Windows Agent MSI from the official package index." }
+  return $versions[0].Raw
+}
 function Install-WazuhAgent {
   $service = Get-Service -Name $AgentService -ErrorAction SilentlyContinue
-  if ($service) {
+  $WazuhAgentVersion = Get-LatestWazuhAgentVersion
+  if ($WazuhAgentVersion -notmatch '^4\.\d+\.\d+-\d+$') { throw "Wazuh Agent version must be a Wazuh 4.x version in form 4.x.y-z." }
+
+  $existing = [bool]$service
+  $configBackup = $null
+  $keysPath = Join-Path $AgentHome "client.keys"
+  $keysBackup = $null
+  if ($existing) {
     if (-not (Test-Path -LiteralPath $AgentConfig)) { throw "Wazuh service exists but ossec.conf is missing." }
     [xml]$xml = Get-Content -LiteralPath $AgentConfig -Raw
     $addressNode = $xml.SelectSingleNode("/ossec_config/client/server/address")
@@ -92,38 +107,55 @@ function Install-WazuhAgent {
     if ($addressNode.InnerText -ne $Manager) {
       throw "Existing Wazuh Agent points to '$($addressNode.InnerText)', not '$Manager'. This script will not silently repoint or re-enrol it."
     }
-    Write-Log "Wazuh Agent already installed; preserving current installation and enrollment."
-    if ($service.Status -ne "Running") { Start-Service -Name $AgentService }
-    return
+    $configBackup = Join-Path $env:TEMP ("ossec-{0}.conf" -f [Guid]::NewGuid().ToString("N"))
+    Copy-Item -LiteralPath $AgentConfig -Destination $configBackup
+    if (Test-Path -LiteralPath $keysPath) {
+      $keysBackup = Join-Path $env:TEMP ("client-{0}.keys" -f [Guid]::NewGuid().ToString("N"))
+      Copy-Item -LiteralPath $keysPath -Destination $keysBackup
+    }
+    Write-Log "Existing Wazuh Agent detected; preserving ossec.conf and client.keys while upgrading."
   }
+
   $msiName = "wazuh-agent-$WazuhAgentVersion.msi"
   $msiUri = "https://packages.wazuh.com/4.x/windows/$msiName"
   $msiPath = Join-Path $env:TEMP $msiName
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   Write-Log "Downloading official Wazuh Agent MSI: $msiUri"
-  Invoke-WebRequest -Uri $msiUri -OutFile $msiPath -UseBasicParsing
-  $signature = Get-AuthenticodeSignature -FilePath $msiPath
-  if ($signature.Status -ne "Valid") {
-    Remove-Item -LiteralPath $msiPath -Force -ErrorAction SilentlyContinue
-    throw "Wazuh MSI signature is not valid ($($signature.Status)); refusing to install."
-  }
   try {
-    $arguments = @(
-      "/i", ('"{0}"' -f $msiPath), "/qn", "/norestart",
-      ('WAZUH_MANAGER="{0}"' -f $Manager),
-      ('WAZUH_AGENT_GROUP="{0}"' -f $AgentGroup),
-      ('WAZUH_AGENT_NAME="{0}"' -f $AgentName)
-    )
+    Invoke-WebRequest -Uri $msiUri -OutFile $msiPath -UseBasicParsing
+    $signature = Get-AuthenticodeSignature -FilePath $msiPath
+    if ($signature.Status -ne "Valid") { throw "Wazuh MSI signature is not valid ($($signature.Status)); refusing to install." }
+    $arguments = @("/i", ('"{0}"' -f $msiPath), "/qn", "/norestart")
+    if (-not $existing) {
+      $arguments += @(
+        ('WAZUH_MANAGER="{0}"' -f $Manager),
+        ('WAZUH_AGENT_GROUP="{0}"' -f $AgentGroup),
+        ('WAZUH_AGENT_NAME="{0}"' -f $AgentName)
+      )
+    }
     $process = Start-Process -FilePath "msiexec.exe" -ArgumentList $arguments -Wait -PassThru
-    if ($process.ExitCode -notin @(0, 3010)) { throw "Wazuh MSI installation failed: exit code $($process.ExitCode)." }
-    if ($process.ExitCode -eq 3010) { Write-Warning "Windows requires a restart to complete Wazuh Agent installation." }
+    if ($process.ExitCode -notin @(0, 3010)) { throw "Wazuh MSI installation/upgrade failed: exit code $($process.ExitCode)." }
+    if ($process.ExitCode -eq 3010) { Write-Warning "Windows requires a restart to complete the Wazuh Agent upgrade." }
+
+    if ($existing) {
+      if ($configBackup -and (Test-Path $configBackup)) { Copy-Item -LiteralPath $configBackup -Destination $AgentConfig -Force }
+      if ($keysBackup -and (Test-Path $keysBackup)) { Copy-Item -LiteralPath $keysBackup -Destination $keysPath -Force }
+    } else {
+      $ownership = Join-Path $StateRoot "wazuh-agent-installed-by-project"
+      New-Item -ItemType File -Path $ownership -Force | Out-Null
+    }
   }
-  finally { Remove-Item -LiteralPath $msiPath -Force -ErrorAction SilentlyContinue }
+  finally {
+    Remove-Item -LiteralPath $msiPath -Force -ErrorAction SilentlyContinue
+    if ($configBackup) { Remove-Item -LiteralPath $configBackup -Force -ErrorAction SilentlyContinue }
+    if ($keysBackup) { Remove-Item -LiteralPath $keysBackup -Force -ErrorAction SilentlyContinue }
+  }
   $installed = Get-Service -Name $AgentService -ErrorAction SilentlyContinue
   if (-not $installed) { throw "Wazuh Agent service was not created." }
   Set-Service -Name $AgentService -StartupType Automatic
   if ($installed.Status -ne "Running") { Start-Service -Name $AgentService }
-  Write-Log "Wazuh Agent service is installed and running."
+  else { Restart-Service -Name $AgentService -Force }
+  Write-Log "Wazuh Agent $WazuhAgentVersion installed/upgraded; service is running."
 }
 
 $os = Get-CimInstance Win32_OperatingSystem
@@ -136,7 +168,6 @@ Write-Log "Starting deployment on $($os.Caption), version $($os.Version)."
 Resolve-Manager
 if ($AgentGroup -notmatch '^[A-Za-z0-9_.-]{1,128}$' -or $AgentGroup -in @(".", "..")) { throw "Invalid Wazuh Agent group name." }
 if ($AgentName -notmatch '^[A-Za-z0-9_.-]{1,128}$') { throw "Invalid Wazuh Agent name." }
-if ($WazuhAgentVersion -notmatch '^\d+\.\d+\.\d+-\d+$') { throw "Wazuh Agent version must use form 4.x.y-z." }
 Initialize-Defender
 Install-WazuhAgent
 Write-Log "Deployment completed. Copy wazuh-manager/windows/agent.conf to /var/ossec/etc/shared/$AgentGroup/agent.conf on the Manager."

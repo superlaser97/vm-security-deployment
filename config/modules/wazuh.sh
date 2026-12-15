@@ -81,6 +81,7 @@ PY
 
 install_wazuh_agent() {
   local package_present=false package_changed=false repo_changed=false current_version=""
+  local enrollment_backup_dir=""
   log "Checking official Wazuh package repository and Agent installation"
 
   if [[ "$OS_PKG_MANAGER" == apt ]]; then
@@ -107,29 +108,24 @@ REPO
       current_version="$(dpkg-query -W -f='${Version}' wazuh-agent)"
     fi
 
-    if [[ "$package_present" == false || ( -n "$WAZUH_AGENT_VERSION" && "$current_version" != "$WAZUH_AGENT_VERSION" ) ]]; then
-      apt-get update
-      export WAZUH_MANAGER WAZUH_AGENT_NAME WAZUH_AGENT_GROUP
-      [[ -z "${WAZUH_REGISTRATION_PASSWORD:-}" ]] || export WAZUH_REGISTRATION_PASSWORD
-      if [[ "$package_present" == true ]]; then
-        if apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark unhold wazuh-agent >/dev/null; fi
-        log "Changing Wazuh Agent package version from $current_version to $WAZUH_AGENT_VERSION"
-      elif [[ -z "$WAZUH_AGENT_VERSION" ]]; then
-        log "WARNING: latest available Wazuh 4.x Agent selected; confirm compatibility with Manager."
-      fi
-      if [[ -n "$WAZUH_AGENT_VERSION" ]]; then
-        DEBIAN_FRONTEND=noninteractive apt-get install -y "wazuh-agent=$WAZUH_AGENT_VERSION"
-      else
-        DEBIAN_FRONTEND=noninteractive apt-get install -y wazuh-agent
-      fi
-      apt-mark hold wazuh-agent >/dev/null
-      package_changed=true
-    elif [[ "$repo_changed" == true ]]; then
-      apt-get update
+    apt-get update
+    export WAZUH_MANAGER WAZUH_AGENT_NAME WAZUH_AGENT_GROUP
+    [[ -z "${WAZUH_REGISTRATION_PASSWORD:-}" ]] || export WAZUH_REGISTRATION_PASSWORD
+    if [[ "$package_present" == true ]]; then
+      enrollment_backup_dir="$(mktemp -d /var/tmp/linux-security-wazuh-backup.XXXXXX)"
+      [[ ! -f /var/ossec/etc/ossec.conf ]] || cp -a /var/ossec/etc/ossec.conf "$enrollment_backup_dir/ossec.conf"
+      [[ ! -f /var/ossec/etc/client.keys ]] || cp -a /var/ossec/etc/client.keys "$enrollment_backup_dir/client.keys"
+      if apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark unhold wazuh-agent >/dev/null; fi
+      log "Upgrading Wazuh Agent from $current_version to the latest available 4.x package"
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade wazuh-agent
     else
-      log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
-      if ! apt-mark showhold 2>/dev/null | grep -Fxq wazuh-agent; then apt-mark hold wazuh-agent >/dev/null; fi
+      log "Installing the latest available Wazuh Agent 4.x package"
+      DEBIAN_FRONTEND=noninteractive apt-get install -y wazuh-agent
     fi
+    local new_version
+    new_version="$(dpkg-query -W -f='${Version}' wazuh-agent)"
+    [[ "$new_version" == "$current_version" ]] || package_changed=true
+    apt-mark hold wazuh-agent >/dev/null
   elif [[ "$OS_PKG_MANAGER" == dnf ]]; then
     local rpm_key="/etc/pki/rpm-gpg/RPM-GPG-KEY-WAZUH"
     install -d -m 0755 /etc/pki/rpm-gpg
@@ -154,23 +150,30 @@ REPO
       package_present=true
       current_version="$(rpm -q --qf '%{VERSION}-%{RELEASE}' wazuh-agent)"
     fi
-    if [[ "$package_present" == false || ( -n "$WAZUH_AGENT_VERSION" && "$current_version" != "$WAZUH_AGENT_VERSION" ) ]]; then
-      export WAZUH_MANAGER WAZUH_AGENT_NAME WAZUH_AGENT_GROUP
-      [[ -z "${WAZUH_REGISTRATION_PASSWORD:-}" ]] || export WAZUH_REGISTRATION_PASSWORD
-      if [[ "$OS_PKG_MANAGER" == dnf ]]; then
-        if [[ -n "$WAZUH_AGENT_VERSION" ]]; then
-          dnf install -y --enablerepo=wazuh "wazuh-agent-$WAZUH_AGENT_VERSION"
-        else
-          log "WARNING: latest available Wazuh 4.x Agent selected; confirm compatibility with Manager."
-          dnf install -y --enablerepo=wazuh wazuh-agent
-        fi
-      fi
-      package_changed=true
+    export WAZUH_MANAGER WAZUH_AGENT_NAME WAZUH_AGENT_GROUP
+    [[ -z "${WAZUH_REGISTRATION_PASSWORD:-}" ]] || export WAZUH_REGISTRATION_PASSWORD
+    if [[ "$package_present" == true ]]; then
+      enrollment_backup_dir="$(mktemp -d /var/tmp/linux-security-wazuh-backup.XXXXXX)"
+      [[ ! -f /var/ossec/etc/ossec.conf ]] || cp -a /var/ossec/etc/ossec.conf "$enrollment_backup_dir/ossec.conf"
+      [[ ! -f /var/ossec/etc/client.keys ]] || cp -a /var/ossec/etc/client.keys "$enrollment_backup_dir/client.keys"
+      log "Upgrading Wazuh Agent from $current_version to the latest available 4.x package"
+      dnf upgrade -y --enablerepo=wazuh wazuh-agent
     else
-      log "Wazuh Agent package already installed at $current_version; leaving its version unchanged"
+      log "Installing the latest available Wazuh Agent 4.x package"
+      dnf install -y --enablerepo=wazuh wazuh-agent
     fi
+    local new_version
+    new_version="$(rpm -q --qf '%{VERSION}-%{RELEASE}' wazuh-agent)"
+    [[ "$new_version" == "$current_version" ]] || package_changed=true
   else
     die "Wazuh Agent installation is not implemented for package manager: $OS_PKG_MANAGER."
+  fi
+
+  if [[ -n "$enrollment_backup_dir" ]]; then
+    [[ ! -f "$enrollment_backup_dir/ossec.conf" ]] || cp -a "$enrollment_backup_dir/ossec.conf" /var/ossec/etc/ossec.conf
+    [[ ! -f "$enrollment_backup_dir/client.keys" ]] || cp -a "$enrollment_backup_dir/client.keys" /var/ossec/etc/client.keys
+    rm -rf -- "$enrollment_backup_dir"
+    log "Restored existing Wazuh Agent configuration and enrollment keys after package upgrade."
   fi
 
   if [[ "$package_present" == true && -s /var/ossec/etc/client.keys ]]; then
@@ -182,6 +185,14 @@ REPO
         log "WARNING: Requested Agent name '$WAZUH_AGENT_NAME' differs from enrolled name '$enrolled_name'. This deployment will not rename or re-enrol an existing Agent; handle any rename through the approved Wazuh re-enrollment process."
       fi
     fi
+  fi
+
+  if [[ "$package_present" == false ]]; then
+    local ownership_dir="/var/lib/linux-security-deployment"
+    install -d -m 0750 "$ownership_dir"
+    touch "$ownership_dir/installed-packages"
+    chmod 0600 "$ownership_dir/installed-packages"
+    grep -Fxq wazuh-agent "$ownership_dir/installed-packages" || printf '%s\n' wazuh-agent >> "$ownership_dir/installed-packages"
   fi
 
   configure_agent_manager_address

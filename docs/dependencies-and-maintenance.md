@@ -33,14 +33,14 @@ Validate the exact operating-system image and Wazuh version in a test VM before 
 
 ## Updating
 
-- Keep the operating system and installed packages updated using your normal patch process.
+- Re-run the same endpoint installation commands to update project-managed packages and configuration.
+- Linux updates only the endpoint dependency packages managed by this project; it does not perform a blanket operating-system upgrade.
+- The Wazuh Agent is upgraded to the latest available 4.x package from the official Wazuh repository on every deployment run. The Windows installer discovers the latest 4.x MSI from the official package index and verifies its Authenticode signature.
+- Existing Wazuh enrollment identity and keys are preserved. An existing Agent pointed at a different Manager is not silently repointed or re-enrolled.
+- Keep the Wazuh Manager on a compatible 4.x release. The endpoint does not have credentials to query the Manager's API, so version compatibility must be validated operationally before rollout.
 - ClamAV signature updates are configured automatically on Linux.
-- Keep Wazuh Manager and Agent versions compatible. The Linux installer keeps an existing Agent version unless an explicit version change is configured.
-- The Windows installer preserves an existing Agent installation. It does not silently re-enrol an Agent that points to a different Manager.
 - Review YARA rules before adding or changing them.
-- Test changes to Auditd rules, scan paths and schedules on a non-production VM first.
-
-Run the endpoint installer again to apply the current project configuration. It is designed to avoid rewriting unchanged managed files, but upgrades should still be tested before fleet deployment.
+- Test upgrades on a non-production VM before fleet deployment.
 
 ## Logs and checks
 
@@ -70,7 +70,7 @@ Get-MpComputerStatus
 
 ## Safety and rollback
 
-The endpoint uninstaller removes the project's scheduled scanner, project Auditd rule files and scanner configuration. It keeps shared packages and security logs by default. The Wazuh Agent can be removed with an explicit option.
+The endpoint uninstaller previews the removal and requires explicit confirmation (default No). Linux removes only OS packages recorded as newly installed by this project; packages already present before deployment are retained. Windows removes the Wazuh Agent only when the installer recorded that it originally installed it. Project logs and project configuration are removed after confirmation.
 
 Removing an endpoint does not remove its entry or group configuration from the Wazuh Manager. Clean up disconnected endpoints centrally according to your normal process.
 
