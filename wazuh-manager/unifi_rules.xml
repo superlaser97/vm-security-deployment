@@ -1,0 +1,107 @@
+<group name="unifi,network,">
+  <!-- Project-local UniFi IDs: 120000-120099. Severity follows docs/rule-reference.md. -->
+  <rule id="120000" level="0">
+    <decoded_as>unifi</decoded_as>
+    <match>Ubiquiti</match>
+    <description>UniFi event: $(type)</description>
+    <group>unifi,</group>
+  </rule>
+
+  <rule id="120001" level="5">
+    <if_sid>120000</if_sid>
+    <field name="event_id">544</field>
+    <description>UniFi administrator accessed console via $(uni_accessway)</description>
+    <group>unifi,authentication,</group>
+  </rule>
+
+  <rule id="120002" level="7">
+    <if_sid>120000</if_sid>
+    <field name="type">Config\s\w+</field>
+    <description>UniFi configuration changed by $(uni_changeagent) in $(uni_changedsection)</description>
+    <group>unifi,configuration_change,</group>
+  </rule>
+
+  <rule id="120003" level="12">
+    <if_sid>120000</if_sid>
+    <field name="uni_ipssessionid">\d+</field>
+    <description>UniFi IPS threat detected: $(uni_signature)</description>
+    <group>unifi,ids,attack,</group>
+  </rule>
+
+  <rule id="120004" level="13" frequency="5" timeframe="300">
+    <if_matched_sid>120003</if_matched_sid>
+    <description>Repeated UniFi IPS detections (5 or more in 5 minutes)</description>
+    <group>unifi,ids,attack,</group>
+  </rule>
+
+  <rule id="120005" level="7">
+    <if_sid>120000</if_sid>
+    <field name="event_id">203</field>
+    <description>UniFi firewall blocked traffic under policy $(uni_policyname)</description>
+    <group>unifi,firewall,</group>
+  </rule>
+
+  <rule id="120006" level="8">
+    <if_sid>120000</if_sid>
+    <field name="event_id">512</field>
+    <description>UniFi managed device offline: $(uni_devname)</description>
+    <group>unifi,availability,</group>
+  </rule>
+
+  <rule id="120007" level="8">
+    <if_sid>120000</if_sid>
+    <field name="event_id">511</field>
+    <description>UniFi device update failed: $(uni_devname)</description>
+    <group>unifi,maintenance,</group>
+  </rule>
+
+  <rule id="120008" level="8">
+    <if_sid>120000</if_sid>
+    <field name="event_id">544</field>
+    <match>failed</match>
+    <description>UniFi administrator authentication failure</description>
+    <group>unifi,authentication,</group>
+  </rule>
+
+  <rule id="120009" level="3">
+    <if_sid>120000</if_sid>
+    <field name="event_id">400</field>
+    <description>UniFi wireless client connected: $(uni_clientdev) to $(uni_ssid)</description>
+    <group>unifi,network_activity,</group>
+  </rule>
+
+  <rule id="120010" level="3">
+    <if_sid>120000</if_sid>
+    <description>UniFi event (unclassified): $(type), event ID $(event_id)</description>
+    <group>unifi,unclassified,</group>
+  </rule>
+
+  <rule id="120011" level="8">
+    <decoded_as>unifi-hostapd</decoded_as>
+    <field name="uni_action">authentication</field>
+    <field name="uni_radius_result">failed</field>
+    <description>UniFi RADIUS authentication failed for station $(srcmac)</description>
+    <group>unifi,authentication,</group>
+  </rule>
+
+  <rule id="120012" level="10" frequency="5" timeframe="120">
+    <if_matched_sid>120011</if_matched_sid>
+    <same_field>srcmac</same_field>
+    <description>Repeated UniFi RADIUS authentication failures for station $(srcmac)</description>
+    <group>unifi,authentication,attack,</group>
+  </rule>
+
+  <rule id="120013" level="3">
+    <decoded_as>unifi-hostapd</decoded_as>
+    <field name="uni_action">associated</field>
+    <description>UniFi wireless station associated: $(srcmac)</description>
+    <group>unifi,network_activity,</group>
+  </rule>
+
+  <rule id="120014" level="3">
+    <decoded_as>unifi-hostapd</decoded_as>
+    <field name="uni_action">disassociated</field>
+    <description>UniFi wireless station disassociated: $(srcmac)</description>
+    <group>unifi,network_activity,</group>
+  </rule>
+</group>
