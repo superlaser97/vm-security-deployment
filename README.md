@@ -121,6 +121,7 @@ Start with the quick-start steps above. The other documents are optional referen
 - [Detection profiles](docs/detection-profiles.md) — what the Linux monitoring rules watch.
 - [Rule reference](docs/rule-reference.md) — custom Linux rule IDs and alert levels.
 - [Dependencies and maintenance](docs/dependencies-and-maintenance.md) — software sources, updates and safe maintenance.
+- [Backup, recovery and retention](docs/backup-and-retention.md) — Manager configuration rollback, Linux Auditd recovery, Linux log rotation and Windows deployment-log retention.
 - [Storage capacity and retention](docs/storage-capacity-and-retention.md) — central sizing estimates, Indexer retention and testing measurements.
 - [Wazuh cluster and Manager notes](docs/wazuh-server-cluster-setup.md) — optional central-platform reference.
 
