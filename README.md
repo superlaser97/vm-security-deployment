@@ -62,16 +62,9 @@ Supported systems: 64-bit Windows 10/11 and Windows Server 2016 or later. Defend
 
 ## 4. Remove the endpoint installation
 
-Uninstalling this project does not uninstall shared security software unless you explicitly request it.
+Uninstalling this project removes project-managed components and packages recorded as newly installed by this project. Pre-existing shared software is retained.
 
-**Linux — remove this project's scanner, schedule and Auditd rules:**
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/uninstall.sh -o uninstall.sh
-sudo bash uninstall.sh
-```
-
-To also uninstall the Wazuh Agent:
+**Linux — remove this project's endpoint components:**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/superlaser97/vm-security-deployment/main/uninstall.sh -o uninstall.sh
