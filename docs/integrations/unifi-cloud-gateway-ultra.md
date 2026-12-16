@@ -35,7 +35,11 @@ The installer does not change your gateway's remote-syslog settings or host fire
 | Configuration changed | 119002 | 7 | No |
 | Configuration created | 119016 | 7 | No |
 | Configuration removed | 119017 | 8 | No |
-| IPS detection (risk metadata missing/unrecognised) | 119003 | 11 | No |\n| IPS detection — Low risk | 119018 | 3 | No |\n| IPS detection — Medium risk | 119019 | 7 | No |\n| IPS detection — High risk | 119020 | 11 | No |\n| IPS detection — Very High risk | 119021 | 12 | Yes |
+| IPS detection (risk metadata missing/unrecognised) | 119003 | 11 | No |
+| IPS detection — Low risk | 119018 | 3 | No |
+| IPS detection — Medium risk | 119019 | 7 | No |
+| IPS detection — High risk | 119020 | 11 | No |
+| IPS detection — Very High risk | 119021 | 12 | Yes |
 | Repeated IPS detections | 119004 | 13 | Yes |
 | Firewall block | 119005 | 7 | No |
 | Managed device offline | 119006 | 8 | No |
