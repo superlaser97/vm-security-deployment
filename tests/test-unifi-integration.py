@@ -19,18 +19,20 @@ assert r'UNIFIadmin=(.+?)(?=\s+(?:UNIFI\w+=|src=|dst=|msg=))' in dec
 assert '<order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>' in dec
 # The CEF header is decoded in the same root decoder as program_name.
 # Wazuh pre-decoding removes the "CEF:" program prefix, leaving "0|..." for
-# the decoder regex. Keep a structural regression check for this hierarchy.
-assert re.search(
-    r'<decoder name="unifi">\\s*<program_name>CEF</program_name>\\s*'
-    r'<regex type="pcre2">0\\\\\\|Ubiquiti\\\\\\|',
-    dec,
-), "CEF header regex must be in the program_name root decoder"
-assert '<parent>unifi</parent>\\n  <!-- The parent program_name decoder consumes' not in dec
+# the decoder regex. Verify the XML hierarchy and exercise the header pattern.
+import xml.etree.ElementTree as ET
+decoder_xml = ET.fromstring(dec)
+cef_root = next(
+    node for node in decoder_xml.findall("decoder")
+    if node.findtext("program_name") == "CEF"
+)
+cef_regex = cef_root.findtext("regex")
+assert cef_regex == r"0\\|Ubiquiti\\|([^|]+)\\|([^|]+)\\|(\\d+)\\|([^|]+)\\|(\\d+)\\|"
+assert '<parent>unifi</parent>' not in ET.tostring(cef_root, encoding="unicode")
 assert 'offset="after_parent"' not in dec
-assert '<order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>' in dec
 for event_id, event_name in (("545", "Config Created"), ("546", "Config Changed"), ("549", "Config Removed")):
     cef_header = f"0|Ubiquiti|UniFi Network|11.1.61|{event_id}|{event_name}|5|"
-    parsed = re.match(r"0\\|Ubiquiti\\|([^|]+)\\|([^|]+)\\|(\\d+)\\|([^|]+)\\|(\\d+)\\|", cef_header)
+    parsed = re.match(cef_regex, cef_header)
     assert parsed, f"CEF header did not parse event {event_id}"
     assert parsed.groups() == ("UniFi Network", "11.1.61", event_id, event_name, "5")
 assert 'UCG-Ultra\\s+UCG-Ultra\\s+' in dec
