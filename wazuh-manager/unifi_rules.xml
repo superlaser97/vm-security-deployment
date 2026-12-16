@@ -80,7 +80,7 @@
 
   <rule id="119010" level="3">
     <if_sid>119000</if_sid>
-    <description>UniFi event (unclassified): $(type), event ID $(uni_event_id)</description>
+    <description>UniFi event (unclassified): $(uni_event_name), event ID $(uni_event_id)</description>
     <group>unifi,unclassified,</group>
   </rule>
 
