@@ -20,7 +20,7 @@ assert '<order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity<
 # The parent decoder matches and consumes the CEF program name. The child
 # therefore starts at the remaining ':0|...' portion of the CEF header.
 cef_header_match = re.search(
-    r'<regex type="pcre2" offset="after_parent">([^<]+)</regex>\\s*'
+    r'<regex type="pcre2" offset="after_parent">([^<]+)</regex>\s*'
     r'<order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>',
     dec,
 )
