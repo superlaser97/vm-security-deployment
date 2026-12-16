@@ -12,7 +12,7 @@ SETUP = ROOT / "wazuh-manager" / "setup.sh"
 REF = ROOT / "docs" / "rule-reference.md"
 dec, rules, installer, setup, reference = (p.read_text() for p in (DEC, RULES, INSTALL, SETUP, REF))
 
-decoder_xml = ET.fromstring(dec)
+decoder_xml = ET.fromstring("<decoders>" + dec + "</decoders>")
 decoders = decoder_xml.findall("decoder")
 cef_root = next(
     node for node in decoders
