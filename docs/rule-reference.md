@@ -92,7 +92,9 @@ The optional UniFi integration uses project-local rule IDs `119000–119099`, in
 |---:|---:|---|
 | 119000 | 0 | UniFi CEF base event (parent). |
 | 119001 | 5 | Administrator accessed the UniFi console. |
-| 119002 | 7 | UniFi configuration change. |
+| 119002 | 7 | UniFi configuration changed. |
+| 119016 | 7 | UniFi configuration created. |
+| 119017 | 8 | UniFi configuration removed. |
 | 119003 | 12 | UniFi IPS threat detection. |
 | 119004 | 13 | Five or more IPS detections from the same source within five minutes. |
 | 119005 | 7 | Firewall blocked traffic. |
