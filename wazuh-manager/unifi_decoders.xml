@@ -14,11 +14,9 @@
 
 <decoder name="unifi">
   <program_name>CEF</program_name>
-</decoder>
-<decoder name="unifi">
-  <parent>unifi</parent>
-  <!-- The parent program_name decoder consumes "CEF"; begin at the remaining CEF version field. -->
-  <regex type="pcre2" offset="after_parent">:0\|Ubiquiti\|([^|]+)\|([^|]+)\|(\d+)\|([^|]+)\|(\d+)\|</regex>
+  <!-- Match the CEF header directly in the same decoder as program_name.
+       Wazuh pre-decoding removes the "CEF:" program prefix, so the body starts at "0|". -->
+  <regex type="pcre2">0\|Ubiquiti\|([^|]+)\|([^|]+)\|(\d+)\|([^|]+)\|(\d+)\|</regex>
   <order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>
 </decoder>
 <decoder name="unifi">
