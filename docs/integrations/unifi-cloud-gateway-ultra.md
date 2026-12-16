@@ -32,7 +32,9 @@ The installer does not change your gateway's remote-syslog settings or host fire
 | Event | Rule ID | Level | Telegram |
 |---|---:|---:|---|
 | Admin console access | 119001 | 5 | No |
-| Configuration change | 119002 | 7 | No |
+| Configuration changed | 119002 | 7 | No |
+| Configuration created | 119016 | 7 | No |
+| Configuration removed | 119017 | 8 | No |
 | IPS detection | 119003 | 12 | Yes |
 | Repeated IPS detections | 119004 | 13 | Yes |
 | Firewall block | 119005 | 7 | No |
@@ -55,6 +57,12 @@ sudo /var/ossec/bin/wazuh-logtest
 ```
 
 Paste representative CEF, UniFi OS operational, and hostapd lines from the gateway and confirm the expected decoder and rule ID. UniFi OS operational messages are decoded for classification at level 0 and do not generate alerts. The current operational decoder explicitly covers `ubios-udapi-server`, `mcad`, and `earlyoom`; extend it only after observing additional process formats. Do not assume every upstream event ID is stable across UniFi releases. Unmatched CEF events are retained at level 3 for discovery and subsequent rule refinement.
+
+## Operational log archival
+
+UniFi OS operational messages are decoded by rule `119015` at level 0. They are not written to `alerts.json` because they do not generate alerts. To retain all incoming events in JSON archives, an administrator may enable `<logall_json>yes</logall_json>` in the Manager's `<global>` section of `/var/ossec/etc/ossec.conf` and restart the Manager after validating the configuration.
+
+This is an optional Manager-wide setting, not enabled by this integration's installer. It archives events from all configured sources, not only UniFi, and can increase disk usage substantially. Configure appropriate log rotation, retention and access controls, and monitor available storage before enabling it. `<logall>` is not required for JSON archives.
 
 ## Removal
 
