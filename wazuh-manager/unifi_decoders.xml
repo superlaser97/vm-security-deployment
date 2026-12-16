@@ -47,12 +47,12 @@
 </decoder>
 <decoder name="unifi">
   <parent>unifi</parent>
-  <regex type="pcre2">UNIFIsettingsSection=(.+?)(?=\\s+(?:UNIFI\\w+=|src=|dst=|msg=))</regex>
+  <regex type="pcre2">UNIFIsettingsSection=(.+?)(?=\s+(?:UNIFI\w+=|src=|dst=|msg=))</regex>
   <order>uni_changedsection</order>
 </decoder>
 <decoder name="unifi">
   <parent>unifi</parent>
-  <regex type="pcre2">UNIFIadmin=(.+?)(?=\\s+(?:UNIFI\\w+=|src=|dst=|msg=))</regex>
+  <regex type="pcre2">UNIFIadmin=(.+?)(?=\s+(?:UNIFI\w+=|src=|dst=|msg=))</regex>
   <order>uni_changeagent</order>
 </decoder>
 <decoder name="unifi">
