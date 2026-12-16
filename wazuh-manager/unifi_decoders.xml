@@ -1,0 +1,92 @@
+<!-- UniFi CEF and hostapd decoders. Field mappings based on observed UniFi CEF syslog structure. -->
+<decoder name="unifi">
+  <program_name>CEF</program_name>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">CEF:0\|Ubiquiti\|([^|]+)\|([^|]+)\|(\d+)\|([^|]+)\|(\d+)\|</regex>
+  <order>uni_app,app_version,event_id,type,severity</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">UNIFIcategory=(.+?)(?=\s(?:UNIFI\w+=|src=|dst=|msg=))</regex>
+  <order>uni_cat</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">UNIFIsubCategory=(.+?)(?=\s(?:UNIFI\w+=|src=|dst=|msg=))</regex>
+  <order>uni_subcat</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">UNIFIaccessMethod=([^ ]+)</regex>
+  <order>uni_accessway</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">src=((?:(?:\d{1,3}\.){3}\d{1,3}|[0-9a-fA-F:]{2,39}))</regex>
+  <order>srcip</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">dst=((?:(?:\d{1,3}\.){3}\d{1,3}|[0-9a-fA-F:]{2,39}))</regex>
+  <order>dstip</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">UNIFIsettingsSection=([^ ]+)</regex>
+  <order>uni_changedsection</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">UNIFIadmin=([^ ]+)</regex>
+  <order>uni_changeagent</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">UNIFIipsSessionId=(\d+)</regex>
+  <order>uni_ipssessionid</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">UNIFIipsSignature=(.+?)(?=\s(?:UNIFI\w+=|src=|dst=|msg=))</regex>
+  <order>uni_signature</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">UNIFIpolicyName=(.+?)(?=\s(?:UNIFI\w+=|src=|dst=|msg=))</regex>
+  <order>uni_policyname</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">UNIFIdeviceName=(.+?)(?=\s(?:UNIFI\w+=|src=|dst=|msg=))</regex>
+  <order>uni_devname</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">UNIFIclientAlias=(.+?)(?=\s(?:UNIFI\w+=|src=|dst=|msg=))</regex>
+  <order>uni_clientdev</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">UNIFIwifiName=(.+?)(?=\s(?:UNIFI\w+=|src=|dst=|msg=))</regex>
+  <order>uni_ssid</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
+  <regex type="pcre2">msg=(.+)$</regex>
+  <order>message</order>
+</decoder>
+<decoder name="unifi-hostapd">
+  <program_name>hostapd</program_name>
+</decoder>
+<decoder name="unifi-hostapd">
+  <parent>unifi-hostapd</parent>
+  <regex type="pcre2">([^: ]+): STA ([0-9a-fA-F:]{17}) [\w ]+ (associated|disassociated)</regex>
+  <order>uni_iface,srcmac,uni_action</order>
+</decoder>
+<decoder name="unifi-hostapd">
+  <parent>unifi-hostapd</parent>
+  <regex type="pcre2">([^: ]+): STA ([0-9a-fA-F:]{17}) [\w ]+ RADIUS (authentication|accounting) (succeeded|failed)</regex>
+  <order>uni_iface,srcmac,uni_action,uni_radius_result</order>
+</decoder>

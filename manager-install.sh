@@ -21,6 +21,10 @@ Options:
   --skip-windows        Skip Windows group configuration.
   --manager-home PATH   Wazuh installation path (default: /var/ossec).
   --telegram            Configure Telegram notifications for critical Wazuh alerts.
+  --unifi               Install UniFi syslog integration (requires --unifi-allowed-ip).
+  --unifi-allowed-ip IP Gateway source IP/CIDR permitted to send syslog.
+  --unifi-port PORT     Syslog port (default: 514).
+  --unifi-protocol udp|tcp Syslog transport (default: udp).
   -h, --help            Show this help.
 
 This configures an existing Wazuh Manager. It does not install Wazuh itself.

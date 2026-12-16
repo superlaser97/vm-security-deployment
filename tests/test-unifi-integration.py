@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Static contract tests for the optional UniFi Manager integration."""
+from pathlib import Path
+import re
+ROOT = Path(__file__).resolve().parents[1]
+DEC = ROOT / "wazuh-manager" / "unifi_decoders.xml"
+RULES = ROOT / "wazuh-manager" / "unifi_rules.xml"
+INSTALL = ROOT / "wazuh-manager" / "install-unifi.sh"
+SETUP = ROOT / "wazuh-manager" / "setup.sh"
+REF = ROOT / "docs" / "rule-reference.md"
+dec, rules, installer, setup, reference = (p.read_text() for p in (DEC, RULES, INSTALL, SETUP, REF))
+assert '<program_name>CEF</program_name>' in dec
+assert '<decoder name="unifi-hostapd">' in dec
+ids = re.findall(r'<rule\s+id="(\d+)"', rules)
+assert len(ids) == len(set(ids)), "Duplicate UniFi rule IDs"
+assert all(119000 <= int(i) <= 119099 for i in ids), "UniFi IDs must remain in reserved project range"
+assert "--allowed-ip" in installer and "<allowed-ips>" in installer
+assert "wazuh-analysisd" in installer and "systemctl restart wazuh-manager" in installer
+assert "systemctl start wazuh-manager" in installer
+assert "--unifi-allowed-ip" in setup and "install-unifi.sh" in setup
+assert "UniFi Cloud Gateway Ultra" in reference
+assert "12–15" in reference
+print(f"PASS: UniFi integration static checks ({len(ids)} unique rules).")

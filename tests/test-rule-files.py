@@ -9,8 +9,11 @@ MANAGER = ROOT / "wazuh-manager"
 XML_FILES = [
     MANAGER / "agent.conf",
     MANAGER / "linux_security_rules.xml",
+    MANAGER / "unifi_rules.xml",
     *sorted((MANAGER / "profiles").glob("*.xml")),
 ]
+
+ET.fromstring("<root>" + (MANAGER / "unifi_decoders.xml").read_text() + "</root>")
 
 rule_ids: dict[str, Path] = {}
 rule_refs: list[tuple[str, Path]] = []
@@ -68,6 +71,9 @@ expected_levels = {
     "110100": 6, "110101": 6, "110102": 5, "110103": 7, "110104": 7,
     "110105": 5, "110106": 6, "110110": 6, "110111": 7, "110112": 4,
     "110113": 5, "110114": 6, "110115": 7,
+    "119000": 0, "119001": 5, "119002": 7, "119003": 12, "119004": 13,
+    "119005": 7, "119006": 8, "119007": 8, "119009": 3, "119010": 3,
+    "119011": 8, "119012": 10, "119013": 3, "119014": 3,
 }
 for rule_id, expected_level in expected_levels.items():
     rule = rule_elements.get(rule_id)
