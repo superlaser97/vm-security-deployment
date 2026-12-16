@@ -12,7 +12,8 @@ dec, rules, installer, setup, reference = (p.read_text() for p in (DEC, RULES, I
 assert '<program_name>CEF</program_name>' in dec
 assert '<decoder name="unifi-hostapd">' in dec
 assert '<decoder name="unifi-os">' in dec
-assert 'UCG-Ultra\\s+(?:ubios-udapi-server|mcad|earlyoom)' in dec
+assert '&lt;\\d+&gt;\\w{3}' in dec
+assert 'UCG-Ultra\\s+UCG-Ultra\\s+' in dec
 assert '<order>uni_process,uni_pid,uni_message</order>' in dec
 assert '<rule id="119015" level="0">' in rules
 assert '<decoded_as>unifi-os</decoded_as>' in rules
