@@ -65,6 +65,28 @@ assert '<decoded_as>unifi-os</decoded_as>' in rules
 assert '<field name="uni_event_id">545</field>' in rules
 assert '<field name="uni_event_id">546</field>' in rules
 assert '<field name="uni_event_id">549</field>' in rules
+assert '<rule id="119003" level="11">' in rules
+assert '<rule id="119018" level="3">' in rules
+assert '<rule id="119019" level="7">' in rules
+assert '<rule id="119020" level="11">' in rules
+assert '<rule id="119021" level="12">' in rules
+assert '<field name="uni_risk" type="pcre2">(?i)^low$</field>' in rules
+assert '<field name="uni_risk" type="pcre2">(?i)^medium$</field>' in rules
+assert '<field name="uni_risk" type="pcre2">(?i)^high$</field>' in rules
+assert '<field name="uni_risk" type="pcre2">(?i)^very[ _-]?high$</field>' in rules
+assert '<order>uni_risk</order>' in dec
+risk_decoder = next(node for node in decoders
+    if node.findtext("parent") == "unifi" and node.findtext("order") == "uni_risk")
+risk_regex = risk_decoder.findtext("regex")
+for sample, expected in (
+    ("UNIFIrisk=Low src=192.0.2.1", "Low"),
+    ("UNIFIrisk=Medium src=192.0.2.1", "Medium"),
+    ("UNIFIrisk=High src=192.0.2.1", "High"),
+    ("UNIFIrisk=Very High src=192.0.2.1", "Very High"),
+):
+    parsed = re.search(risk_regex, sample)
+    assert parsed and parsed.group(1) == expected, f"Could not decode UniFi risk {expected}"
+
 assert '<rule id="119016" level="7">' in rules
 assert '<rule id="119017" level="8">' in rules
 ids = re.findall(r'<rule\s+id="(\d+)"', rules)
