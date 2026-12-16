@@ -35,7 +35,7 @@ The installer does not change your gateway's remote-syslog settings or host fire
 | Configuration changed | 119002 | 7 | No |
 | Configuration created | 119016 | 7 | No |
 | Configuration removed | 119017 | 8 | No |
-| IPS detection | 119003 | 12 | Yes |
+| IPS detection (risk metadata missing/unrecognised) | 119003 | 11 | No |\n| IPS detection — Low risk | 119018 | 3 | No |\n| IPS detection — Medium risk | 119019 | 7 | No |\n| IPS detection — High risk | 119020 | 11 | No |\n| IPS detection — Very High risk | 119021 | 12 | Yes |
 | Repeated IPS detections | 119004 | 13 | Yes |
 | Firewall block | 119005 | 7 | No |
 | Managed device offline | 119006 | 8 | No |
@@ -47,7 +47,7 @@ The installer does not change your gateway's remote-syslog settings or host fire
 | Wireless station associated/disassociated | 119013/119014 | 3 | No |
 | UniFi OS operational messages (`ubios-udapi-server`, `mcad`, `earlyoom`) | 119015 | 0 | No |
 
-Telegram follows the repository-wide policy: only levels 12–15 are notified. Routine firewall denies, individual authentication failures and operational events remain searchable without generating Telegram noise. Rule matching depends on the event fields emitted by the installed UniFi OS/Network versions; verify representative samples with `wazuh-logtest`.
+Telegram follows the repository-wide policy: only levels 12–15 are notified. UniFi IPS alerts use the `UNIFIrisk` extension field (not the numeric CEF header severity): Low maps to level 3, Medium to 7, High to 11, and Very High to 12. Missing or unrecognised risk metadata falls back to level 11. Repeated IPS detections remain level 13. Routine firewall denies, individual authentication failures and operational events remain searchable without generating Telegram noise. Rule matching depends on the event fields emitted by the installed UniFi OS/Network versions; verify representative samples with `wazuh-logtest`.
 
 ## Validation
 
