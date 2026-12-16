@@ -92,6 +92,13 @@
     <group>unifi,network_activity,</group>
   </rule>
 
+  <!-- Informational UniFi OS service messages: decoded for classification, not alerted. -->
+  <rule id="119015" level="0">
+    <decoded_as>unifi-os</decoded_as>
+    <description>UniFi OS operational log from $(uni_process): $(uni_message)</description>
+    <group>unifi,system,</group>
+  </rule>
+
   <rule id="119014" level="3">
     <decoded_as>unifi-hostapd</decoded_as>
     <field name="uni_action">disassociated</field>
