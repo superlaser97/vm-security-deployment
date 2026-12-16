@@ -96,7 +96,11 @@ The optional UniFi integration uses project-local rule IDs `119000–119099`, in
 | 119016 | 7 | UniFi configuration created. |
 | 119017 | 8 | UniFi configuration removed. |
 | 119003 | 11 | UniFi IPS threat detection fallback when risk metadata is absent or unrecognised. |
-| 119004 | 13 | Five or more IPS detections from the same source within five minutes. |\n| 119018 | 3 | UniFi IPS threat with Low risk. |\n| 119019 | 7 | UniFi IPS threat with Medium risk. |\n| 119020 | 11 | UniFi IPS threat with High risk. |\n| 119021 | 12 | UniFi IPS threat with Very High risk. |
+| 119004 | 13 | Five or more IPS detections from the same source within five minutes. |
+| 119018 | 3 | UniFi IPS threat with Low risk. |
+| 119019 | 7 | UniFi IPS threat with Medium risk. |
+| 119020 | 11 | UniFi IPS threat with High risk. |
+| 119021 | 12 | UniFi IPS threat with Very High risk. |
 | 119005 | 7 | Firewall blocked traffic. |
 | 119006 | 8 | Managed UniFi device offline. |
 | 119007 | 8 | UniFi device update failed. |
