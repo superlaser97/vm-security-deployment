@@ -4,11 +4,11 @@
 <decoder name="unifi-os">
   <!-- UniFi OS syslog arrives with a PRI prefix that Wazuh 4.14.11 does not
        pre-decode in this format. Match the complete raw RFC3164 event. -->
-  <prematch type="pcre2">^&lt;\d+&gt;\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+UCG-Ultra\s+UCG-Ultra\s+(?:ubios-udapi-server|mcad|earlyoom)\[\d+\]:</prematch>
+  <prematch type="pcre2">^\x3C\d+\x3E\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+UCG-Ultra\s+UCG-Ultra\s+(?:ubios-udapi-server|mcad|earlyoom)\[\d+\]:</prematch>
 </decoder>
 <decoder name="unifi-os">
   <parent>unifi-os</parent>
-  <regex type="pcre2">^&lt;\d+&gt;\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+UCG-Ultra\s+UCG-Ultra\s+(ubios-udapi-server|mcad|earlyoom)\[(\d+)\]:\s*(.*)$</regex>
+  <regex type="pcre2">^\x3C\d+\x3E\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+UCG-Ultra\s+UCG-Ultra\s+(ubios-udapi-server|mcad|earlyoom)\[(\d+)\]:\s*(.*)$</regex>
   <order>uni_process,uni_pid,uni_message</order>
 </decoder>
 
@@ -18,7 +18,7 @@
 <decoder name="unifi">
   <parent>unifi</parent>
   <regex type="pcre2">CEF:0\|Ubiquiti\|([^|]+)\|([^|]+)\|(\d+)\|([^|]+)\|(\d+)\|</regex>
-  <order>uni_app,app_version,event_id,type,severity</order>
+  <order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>
 </decoder>
 <decoder name="unifi">
   <parent>unifi</parent>
@@ -47,12 +47,12 @@
 </decoder>
 <decoder name="unifi">
   <parent>unifi</parent>
-  <regex type="pcre2">UNIFIsettingsSection=([^ ]+)</regex>
+  <regex type="pcre2">UNIFIsettingsSection=(.+?)(?=\s+(?:UNIFI\w+=|src=|dst=|msg=))</regex>
   <order>uni_changedsection</order>
 </decoder>
 <decoder name="unifi">
   <parent>unifi</parent>
-  <regex type="pcre2">UNIFIadmin=([^ ]+)</regex>
+  <regex type="pcre2">UNIFIadmin=(.+?)(?=\s+(?:UNIFI\w+=|src=|dst=|msg=))</regex>
   <order>uni_changeagent</order>
 </decoder>
 <decoder name="unifi">

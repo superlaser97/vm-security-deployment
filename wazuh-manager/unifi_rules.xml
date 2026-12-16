@@ -3,22 +3,36 @@
   <rule id="119000" level="0">
     <decoded_as>unifi</decoded_as>
     <match>Ubiquiti</match>
-    <description>UniFi event: $(type)</description>
+    <description>UniFi event: $(uni_event_name)</description>
     <group>unifi,</group>
   </rule>
 
   <rule id="119001" level="5">
     <if_sid>119000</if_sid>
-    <field name="event_id">544</field>
+    <field name="uni_event_id">544</field>
     <description>UniFi administrator accessed console via $(uni_accessway)</description>
     <group>unifi,authentication,</group>
   </rule>
 
   <rule id="119002" level="7">
     <if_sid>119000</if_sid>
-    <field name="event_id">546</field>
+    <field name="uni_event_id">546</field>
     <description>UniFi configuration changed by $(uni_changeagent) in $(uni_changedsection)</description>
     <group>unifi,configuration_change,</group>
+  </rule>
+
+  <rule id="119016" level="7">
+    <if_sid>119000</if_sid>
+    <field name="uni_event_id">545</field>
+    <description>UniFi configuration created by $(uni_changeagent) in $(uni_changedsection)</description>
+    <group>unifi,configuration_change,audit,</group>
+  </rule>
+
+  <rule id="119017" level="8">
+    <if_sid>119000</if_sid>
+    <field name="uni_event_id">549</field>
+    <description>UniFi configuration removed by $(uni_changeagent) in $(uni_changedsection)</description>
+    <group>unifi,configuration_change,audit,</group>
   </rule>
 
   <rule id="119003" level="12">
@@ -37,21 +51,21 @@
 
   <rule id="119005" level="7">
     <if_sid>119000</if_sid>
-    <field name="event_id">203</field>
+    <field name="uni_event_id">203</field>
     <description>UniFi firewall blocked traffic under policy $(uni_policyname)</description>
     <group>unifi,firewall,</group>
   </rule>
 
   <rule id="119006" level="8">
     <if_sid>119000</if_sid>
-    <field name="event_id">512</field>
+    <field name="uni_event_id">512</field>
     <description>UniFi managed device offline: $(uni_devname)</description>
     <group>unifi,availability,</group>
   </rule>
 
   <rule id="119007" level="8">
     <if_sid>119000</if_sid>
-    <field name="event_id">511</field>
+    <field name="uni_event_id">511</field>
     <description>UniFi device update failed: $(uni_devname)</description>
     <group>unifi,maintenance,</group>
   </rule>
@@ -59,14 +73,14 @@
 
   <rule id="119009" level="3">
     <if_sid>119000</if_sid>
-    <field name="event_id">400</field>
+    <field name="uni_event_id">400</field>
     <description>UniFi wireless client connected: $(uni_clientdev) to $(uni_ssid)</description>
     <group>unifi,network_activity,</group>
   </rule>
 
   <rule id="119010" level="3">
     <if_sid>119000</if_sid>
-    <description>UniFi event (unclassified): $(type), event ID $(event_id)</description>
+    <description>UniFi event (unclassified): $(uni_event_name), event ID $(uni_event_id)</description>
     <group>unifi,unclassified,</group>
   </rule>
 

@@ -12,11 +12,20 @@ dec, rules, installer, setup, reference = (p.read_text() for p in (DEC, RULES, I
 assert '<program_name>CEF</program_name>' in dec
 assert '<decoder name="unifi-hostapd">' in dec
 assert '<decoder name="unifi-os">' in dec
-assert '&lt;\\d+&gt;\\w{3}' in dec
+assert r'\x3C\d+\x3E\w{3}' in dec
+assert '&lt;' not in dec and '&gt;' not in dec
+assert r'UNIFIsettingsSection=(.+?)(?=\s+(?:UNIFI\w+=|src=|dst=|msg=))' in dec
+assert r'UNIFIadmin=(.+?)(?=\s+(?:UNIFI\w+=|src=|dst=|msg=))' in dec
+assert '<order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>' in dec
 assert 'UCG-Ultra\\s+UCG-Ultra\\s+' in dec
 assert '<order>uni_process,uni_pid,uni_message</order>' in dec
 assert '<rule id="119015" level="0">' in rules
 assert '<decoded_as>unifi-os</decoded_as>' in rules
+assert '<field name="uni_event_id">545</field>' in rules
+assert '<field name="uni_event_id">546</field>' in rules
+assert '<field name="uni_event_id">549</field>' in rules
+assert '<rule id="119016" level="7">' in rules
+assert '<rule id="119017" level="8">' in rules
 ids = re.findall(r'<rule\s+id="(\d+)"', rules)
 assert len(ids) == len(set(ids)), "Duplicate UniFi rule IDs"
 assert all(119000 <= int(i) <= 119099 for i in ids), "UniFi IDs must remain in reserved project range"
