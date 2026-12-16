@@ -95,8 +95,12 @@ The optional UniFi integration uses project-local rule IDs `119000–119099`, in
 | 119002 | 7 | UniFi configuration changed. |
 | 119016 | 7 | UniFi configuration created. |
 | 119017 | 8 | UniFi configuration removed. |
-| 119003 | 12 | UniFi IPS threat detection. |
+| 119003 | 11 | UniFi IPS threat detection fallback when risk metadata is absent or unrecognised. |
 | 119004 | 13 | Five or more IPS detections from the same source within five minutes. |
+| 119018 | 3 | UniFi IPS threat with Low risk. |
+| 119019 | 7 | UniFi IPS threat with Medium risk. |
+| 119020 | 11 | UniFi IPS threat with High risk. |
+| 119021 | 12 | UniFi IPS threat with Very High risk. |
 | 119005 | 7 | Firewall blocked traffic. |
 | 119006 | 8 | Managed UniFi device offline. |
 | 119007 | 8 | UniFi device update failed. |
@@ -106,7 +110,7 @@ The optional UniFi integration uses project-local rule IDs `119000–119099`, in
 | 119012 | 10 | Five or more RADIUS failures for one station within two minutes. |
 | 119013–119014 | 3 | Wireless station associated/disassociated. |
 
-The upstream UniFi rules are used as a decoder/event-format reference, not copied as the project's severity policy. Routine firewall blocks and individual authentication failures remain below the Telegram threshold. Confirmed IPS detections are level 12 and repeated detections level 13, so they trigger the existing Critical-only Telegram monitor. The integration does not assume that UniFi exposes failed administrator logins as a distinct CEF event; add a rule only after validating the actual event sample.
+The upstream UniFi rules are used as a decoder/event-format reference, not copied as the project's severity policy. Routine firewall blocks and individual authentication failures remain below the Telegram threshold. IPS detections are classified from the UniFi `UNIFIrisk` field: Low = level 3, Medium = level 7, High = level 11, and Very High = level 12. If risk metadata is absent or unrecognised, the base IPS rule remains at level 11 (High). Repeated detections remain level 13 and therefore trigger the existing Critical-only Telegram monitor; individual IPS detections trigger Telegram only when their risk is Very High. The integration does not assume that UniFi exposes failed administrator logins as a distinct CEF event; add a rule only after validating the actual event sample.
 
 The CEF event IDs and field availability may vary by UniFi OS/Network release. Unclassified CEF events are retained at level 3 to support discovery without producing notification noise. Validate representative messages using `wazuh-logtest`. See [the UniFi integration guide](integrations/unifi-cloud-gateway-ultra.md).
 

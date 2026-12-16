@@ -35,10 +35,39 @@
     <group>unifi,configuration_change,audit,</group>
   </rule>
 
-  <rule id="119003" level="12">
+  <rule id="119003" level="11">
     <if_sid>119000</if_sid>
     <field name="uni_ipssessionid">\d+</field>
-    <description>UniFi IPS threat detected: $(uni_signature)</description>
+    <description>UniFi IPS threat detected: $(uni_signature) (risk: $(uni_risk))</description>
+    <group>unifi,ids,attack,</group>
+  </rule>
+
+  <!-- UniFi risk is supplied as UNIFIrisk, separate from the numeric CEF header severity. -->
+  <rule id="119018" level="3">
+    <if_sid>119003</if_sid>
+    <field name="uni_risk" type="pcre2">(?i)^low$</field>
+    <description>UniFi IPS threat with Low risk: $(uni_signature)</description>
+    <group>unifi,ids,attack,</group>
+  </rule>
+
+  <rule id="119019" level="7">
+    <if_sid>119003</if_sid>
+    <field name="uni_risk" type="pcre2">(?i)^medium$</field>
+    <description>UniFi IPS threat with Medium risk: $(uni_signature)</description>
+    <group>unifi,ids,attack,</group>
+  </rule>
+
+  <rule id="119020" level="11">
+    <if_sid>119003</if_sid>
+    <field name="uni_risk" type="pcre2">(?i)^high$</field>
+    <description>UniFi IPS threat with High risk: $(uni_signature)</description>
+    <group>unifi,ids,attack,</group>
+  </rule>
+
+  <rule id="119021" level="12">
+    <if_sid>119003</if_sid>
+    <field name="uni_risk" type="pcre2">(?i)^very[ _-]?high$</field>
+    <description>UniFi IPS threat with Very High risk: $(uni_signature)</description>
     <group>unifi,ids,attack,</group>
   </rule>
 
