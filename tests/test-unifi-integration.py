@@ -17,6 +17,21 @@ assert '&lt;' not in dec and '&gt;' not in dec
 assert r'UNIFIsettingsSection=(.+?)(?=\s+(?:UNIFI\w+=|src=|dst=|msg=))' in dec
 assert r'UNIFIadmin=(.+?)(?=\s+(?:UNIFI\w+=|src=|dst=|msg=))' in dec
 assert '<order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>' in dec
+# The parent decoder matches and consumes the CEF program name. The child
+# therefore starts at the remaining ':0|...' portion of the CEF header.
+cef_header_match = re.search(
+    r'<regex type="pcre2" offset="after_parent">([^<]+)</regex>\\s*'
+    r'<order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>',
+    dec,
+)
+assert cef_header_match, "CEF header decoder must explicitly use after_parent offset"
+cef_header_pattern = cef_header_match.group(1)
+for event_id, event_name in (("545", "Config Created"), ("546", "Config Changed"), ("549", "Config Removed")):
+    # Simulate the text remaining after the root program_name='CEF' match.
+    cef_suffix = f":0|Ubiquiti|UniFi Network|11.1.61|{event_id}|{event_name}|5|"
+    parsed = re.match(cef_header_pattern, cef_suffix)
+    assert parsed, f"CEF header did not parse event {event_id}"
+    assert parsed.groups() == ("UniFi Network", "11.1.61", event_id, event_name, "5")
 assert 'UCG-Ultra\\s+UCG-Ultra\\s+' in dec
 assert '<order>uni_process,uni_pid,uni_message</order>' in dec
 assert '<rule id="119015" level="0">' in rules
