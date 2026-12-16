@@ -27,7 +27,7 @@ cef_root = next(
     if node.findtext("program_name") == "CEF"
 )
 cef_regex = cef_root.findtext("regex")
-assert cef_regex == r"0\\|Ubiquiti\\|([^|]+)\\|([^|]+)\\|(\\d+)\\|([^|]+)\\|(\\d+)\\|"
+assert cef_regex == r"0\|Ubiquiti\|([^|]+)\|([^|]+)\|(\d+)\|([^|]+)\|(\d+)\|"
 assert '<parent>unifi</parent>' not in ET.tostring(cef_root, encoding="unicode")
 assert 'offset="after_parent"' not in dec
 for event_id, event_name in (("545", "Config Created"), ("546", "Config Changed"), ("549", "Config Removed")):
