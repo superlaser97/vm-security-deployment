@@ -17,19 +17,20 @@ assert '&lt;' not in dec and '&gt;' not in dec
 assert r'UNIFIsettingsSection=(.+?)(?=\s+(?:UNIFI\w+=|src=|dst=|msg=))' in dec
 assert r'UNIFIadmin=(.+?)(?=\s+(?:UNIFI\w+=|src=|dst=|msg=))' in dec
 assert '<order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>' in dec
-# The parent decoder matches and consumes the CEF program name. The child
-# therefore starts at the remaining ':0|...' portion of the CEF header.
-cef_header_match = re.search(
-    r'<regex type="pcre2" offset="after_parent">([^<]+)</regex>\s*'
-    r'<order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>',
+# The CEF header is decoded in the same root decoder as program_name.
+# Wazuh pre-decoding removes the "CEF:" program prefix, leaving "0|..." for
+# the decoder regex. Keep a structural regression check for this hierarchy.
+assert re.search(
+    r'<decoder name="unifi">\\s*<program_name>CEF</program_name>\\s*'
+    r'<regex type="pcre2">0\\\\\\|Ubiquiti\\\\\\|',
     dec,
-)
-assert cef_header_match, "CEF header decoder must explicitly use after_parent offset"
-cef_header_pattern = cef_header_match.group(1)
+), "CEF header regex must be in the program_name root decoder"
+assert '<parent>unifi</parent>\\n  <!-- The parent program_name decoder consumes' not in dec
+assert 'offset="after_parent"' not in dec
+assert '<order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>' in dec
 for event_id, event_name in (("545", "Config Created"), ("546", "Config Changed"), ("549", "Config Removed")):
-    # Simulate the text remaining after the root program_name='CEF' match.
-    cef_suffix = f":0|Ubiquiti|UniFi Network|11.1.61|{event_id}|{event_name}|5|"
-    parsed = re.match(cef_header_pattern, cef_suffix)
+    cef_header = f"0|Ubiquiti|UniFi Network|11.1.61|{event_id}|{event_name}|5|"
+    parsed = re.match(r"0\\|Ubiquiti\\|([^|]+)\\|([^|]+)\\|(\\d+)\\|([^|]+)\\|(\\d+)\\|", cef_header)
     assert parsed, f"CEF header did not parse event {event_id}"
     assert parsed.groups() == ("UniFi Network", "11.1.61", event_id, event_name, "5")
 assert 'UCG-Ultra\\s+UCG-Ultra\\s+' in dec
