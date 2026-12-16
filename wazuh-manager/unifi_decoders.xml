@@ -12,10 +12,13 @@
   <order>uni_process,uni_pid,uni_message</order>
 </decoder>
 
+<!-- CEF root identifies the program. Header and extension fields are sibling decoders:
+     Wazuh 4.14.11 preserves fields from matching siblings when they share the parent name. -->
 <decoder name="unifi">
   <program_name>CEF</program_name>
-  <!-- Match the CEF header directly in the same decoder as program_name.
-       Wazuh pre-decoding removes the "CEF:" program prefix, so the body starts at "0|". -->
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
   <regex type="pcre2">0\|Ubiquiti\|([^|]+)\|([^|]+)\|(\d+)\|([^|]+)\|(\d+)\|</regex>
   <order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>
 </decoder>
