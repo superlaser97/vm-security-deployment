@@ -17,7 +17,8 @@
 </decoder>
 <decoder name="unifi">
   <parent>unifi</parent>
-  <regex type="pcre2">CEF:0\|Ubiquiti\|([^|]+)\|([^|]+)\|(\d+)\|([^|]+)\|(\d+)\|</regex>
+  <!-- The parent program_name decoder consumes "CEF"; begin at the remaining CEF version field. -->
+  <regex type="pcre2" offset="after_parent">:0\|Ubiquiti\|([^|]+)\|([^|]+)\|(\d+)\|([^|]+)\|(\d+)\|</regex>
   <order>uni_app,uni_app_version,uni_event_id,uni_event_name,uni_severity</order>
 </decoder>
 <decoder name="unifi">
