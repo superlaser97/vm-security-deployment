@@ -2,11 +2,13 @@
 <!-- UniFi OS operational syslog. These messages include a PRI prefix and a duplicated hostname, so
      they are matched from the raw event rather than relying on Wazuh pre-decoding. -->
 <decoder name="unifi-os">
-  <prematch type="pcre2">^&lt;\d+&gt;\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\S+\s+</prematch>
+  <!-- Wazuh evaluates prematch after a recognized syslog header. UniFi's
+       payload repeats the gateway hostname before the process name. -->
+  <prematch type="pcre2">^UCG-Ultra\s+(?:ubios-udapi-server|mcad|earlyoom)\[\d+\]:</prematch>
 </decoder>
 <decoder name="unifi-os">
   <parent>unifi-os</parent>
-  <regex type="pcre2">^\S+\s+(ubios-udapi-server|mcad|earlyoom)\[(\d+)\]:\s*(.*)$</regex>
+  <regex type="pcre2">^UCG-Ultra\s+(ubios-udapi-server|mcad|earlyoom)\[(\d+)\]:\s*(.*)$</regex>
   <order>uni_process,uni_pid,uni_message</order>
 </decoder>
 
