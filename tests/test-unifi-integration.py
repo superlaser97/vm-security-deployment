@@ -11,6 +11,10 @@ REF = ROOT / "docs" / "rule-reference.md"
 dec, rules, installer, setup, reference = (p.read_text() for p in (DEC, RULES, INSTALL, SETUP, REF))
 assert '<program_name>CEF</program_name>' in dec
 assert '<decoder name="unifi-hostapd">' in dec
+assert '<decoder name="unifi-os">' in dec
+assert 'ubios-udapi-server|mcad|earlyoom' in dec
+assert '<rule id="119015" level="0">' in rules
+assert '<decoded_as>unifi-os</decoded_as>' in rules
 ids = re.findall(r'<rule\s+id="(\d+)"', rules)
 assert len(ids) == len(set(ids)), "Duplicate UniFi rule IDs"
 assert all(119000 <= int(i) <= 119099 for i in ids), "UniFi IDs must remain in reserved project range"

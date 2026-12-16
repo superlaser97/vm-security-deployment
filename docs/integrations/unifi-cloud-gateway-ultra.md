@@ -1,6 +1,6 @@
 # UniFi Cloud Gateway Ultra integration
 
-This optional integration receives UniFi Network CEF and hostapd syslog events directly on an existing **Wazuh 4.x Manager**. It is based on the community [ph0tacular/unifi-wazuh](https://github.com/ph0tacular/unifi-wazuh) decoders, with project-local rule IDs and severity levels aligned to [the project rule classification](../../docs/rule-reference.md).
+This optional integration receives UniFi Network CEF, selected UniFi OS operational syslog, and hostapd events directly on an existing **Wazuh 4.x Manager**. It is based on the community [ph0tacular/unifi-wazuh](https://github.com/ph0tacular/unifi-wazuh) decoders, with project-local rule IDs and severity levels aligned to [the project rule classification](../../docs/rule-reference.md).
 
 ## Install
 
@@ -43,6 +43,7 @@ The installer does not change your gateway's remote-syslog settings or host fire
 | RADIUS authentication failure | 119011 | 8 | No |
 | Repeated RADIUS failures | 119012 | 10 | No |
 | Wireless station associated/disassociated | 119013/119014 | 3 | No |
+| UniFi OS operational messages (`ubios-udapi-server`, `mcad`, `earlyoom`) | 119015 | 0 | No |
 
 Telegram follows the repository-wide policy: only levels 12–15 are notified. Routine firewall denies, individual authentication failures and operational events remain searchable without generating Telegram noise. Rule matching depends on the event fields emitted by the installed UniFi OS/Network versions; verify representative samples with `wazuh-logtest`.
 
@@ -53,7 +54,7 @@ sudo /var/ossec/bin/wazuh-analysisd -t
 sudo /var/ossec/bin/wazuh-logtest
 ```
 
-Paste representative CEF and hostapd lines from the gateway and confirm the expected decoder and rule ID. Do not assume every upstream event ID is stable across UniFi releases. Unmatched CEF events are retained at level 3 for discovery and subsequent rule refinement.
+Paste representative CEF, UniFi OS operational, and hostapd lines from the gateway and confirm the expected decoder and rule ID. UniFi OS operational messages are decoded for classification at level 0 and do not generate alerts. The current operational decoder explicitly covers `ubios-udapi-server`, `mcad`, and `earlyoom`; extend it only after observing additional process formats. Do not assume every upstream event ID is stable across UniFi releases. Unmatched CEF events are retained at level 3 for discovery and subsequent rule refinement.
 
 ## Removal
 
