@@ -69,6 +69,11 @@
 </decoder>
 <decoder name="unifi">
   <parent>unifi</parent>
+  <regex type="pcre2">UNIFIrisk=(.+?)(?=\s(?:UNIFI\w+=|src=|dst=|spt=|dpt=|proto=|msg=)|$)</regex>
+  <order>uni_risk</order>
+</decoder>
+<decoder name="unifi">
+  <parent>unifi</parent>
   <regex type="pcre2">UNIFIpolicyName=(.+?)(?=\s(?:UNIFI\w+=|src=|dst=|msg=))</regex>
   <order>uni_policyname</order>
 </decoder>
