@@ -26,12 +26,13 @@ The script sends a test message before creating OpenSearch resources. The Indexe
 
 - Notifications webhook channel: `VM Security Telegram`.
 - Query-level monitor: `VM Security Telegram Critical Alerts`.
-- Schedule: once per minute, searching the preceding one-minute window.
+- Schedule: once per minute, searching the preceding 10-minute window.
+- Action throttle: 10 minutes to reduce repeat notifications while the lookback window overlaps.
 - Result limit: up to 20 newest matching alerts per evaluation.
 
 The filter is based only on `rule.level` 12–15. It applies to built-in and project rules, including Windows Defender. The SOC-tuned levels keep ClamAV/YARA base detections at 15, scanner errors at 11, and administrative Auditd changes in the 4–7 Medium tier. Enhanced Auditd events are deliberately below the Telegram threshold. There are no rule-ID or event-category exceptions. Lower-level alerts are not sent.
 
-The 20-record limit is a cap, not pagination. A busy one-minute window may contain more alerts than the message includes.
+The 20-record limit is a cap, not pagination. A busy 10-minute window may contain more alerts than the message includes. The overlapping lookback can include the same event in successive evaluations; the 10-minute action throttle reduces repeat sends, but does not provide per-event deduplication.
 
 ## Message contents
 

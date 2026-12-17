@@ -101,11 +101,17 @@ class TelegramAlertingConfigTests(unittest.TestCase):
         self.assertEqual(search["query"]["size"], 20)
         filters = search["query"]["query"]["bool"]["filter"]
         self.assertIn("range", filters[0])
+        self.assertEqual(filters[0]["range"]["timestamp"]["gte"], "{{period_end}}||-10m")
+        self.assertEqual(filters[0]["range"]["timestamp"]["lte"], "{{period_end}}")
         notification_filter = filters[1]
         self.assertEqual(notification_filter, MODULE.build_notification_filter())
         self.assertEqual(
             notification_filter,
             {"range": {"rule.level": {"gte": 12, "lte": 15}}},
+        )
+        self.assertEqual(
+            monitor["triggers"][0]["actions"][0]["throttle"],
+            {"value": 10, "unit": "MINUTES"},
         )
         self.assertEqual(
             monitor["triggers"][0]["condition"]["script"]["source"],
