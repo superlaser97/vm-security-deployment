@@ -20,6 +20,8 @@ MONITOR_NAME = "VM Security Telegram Critical Alerts"
 # Only Critical alerts (Wazuh levels 12–15) are sent to Telegram.
 CRITICAL_ALERT_MIN_LEVEL = 12
 CRITICAL_ALERT_MAX_LEVEL = 15
+MONITOR_LOOKBACK_MINUTES = 10
+ACTION_THROTTLE_MINUTES = 10
 MONITOR_ENDPOINT = "/_plugins/_alerting/monitors"
 ALERTING_BOOTSTRAP_MONITOR_NAME = "vm-security-deployment Alerting Index Bootstrap (temporary)"
 NOTIFICATIONS_ENDPOINT = "/_plugins/_notifications"
@@ -90,7 +92,7 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
     message_text = (
         "🚨 WAZUH SECURITY ALERT(S)\n"
         "The following security alert(s) were recorded "
-        "in the last minute:\n\n"
+        f"in the last {MONITOR_LOOKBACK_MINUTES} minutes:\n\n"
         "{{#ctx.results.0.hits.hits}}"
         "Agent: {{_source.agent.name}}\n"
         "IP: {{_source.agent.ip}}\n"
@@ -141,7 +143,7 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
                                     {
                                         "range": {
                                             "timestamp": {
-                                                "gte": "{{period_end}}||-1m",
+                                                "gte": f"{{{{period_end}}}}||-{MONITOR_LOOKBACK_MINUTES}m",
                                                 "lte": "{{period_end}}",
                                                 "format": "epoch_millis",
                                             }
@@ -174,7 +176,7 @@ def build_monitor(channel_id: str, chat_id: str, thread_id: str = "") -> dict[st
                             "lang": "mustache",
                         },
                         "throttle_enabled": True,
-                        "throttle": {"value": 1, "unit": "MINUTES"},
+                        "throttle": {"value": ACTION_THROTTLE_MINUTES, "unit": "MINUTES"},
                     }
                 ],
             }
@@ -638,7 +640,7 @@ def configure_monitor(
 def main() -> int:
     try:
         print("\nTelegram notification setup")
-        print("This creates an OpenSearch webhook channel and a 1-minute security-alert monitor.")
+        print(f"This creates an OpenSearch webhook channel and a 1-minute monitor with a {MONITOR_LOOKBACK_MINUTES}-minute lookback.")
         print("The monitor notifies on all Wazuh level-12+ alerts and selected lower-level detections.\n")
 
         # All ordinary inputs are collected by Bash from /dev/tty before
